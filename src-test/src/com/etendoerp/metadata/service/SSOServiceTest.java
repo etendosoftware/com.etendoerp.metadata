@@ -22,7 +22,7 @@ import static org.mockito.Mockito.*;
 import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.util.Properties;
-import javax.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpServletResponse;
 import org.codehaus.jettison.json.JSONObject;
 import org.junit.jupiter.api.Test;
 import org.mockito.MockedStatic;
@@ -106,7 +106,7 @@ class SSOServiceTest extends SSOServiceTestSupport {
              MockedStatic<OBContext> obContextStatic = mockStatic(OBContext.class)) {
             mockProperties(providerStatic, middlewareConfigProps());
             systemInfoStatic.when(SystemInfo::getSystemIdentifier)
-                .thenThrow(new javax.servlet.ServletException("unavailable"));
+                .thenThrow(new jakarta.servlet.ServletException("unavailable"));
             setupRequest(SSO_CONFIG_PATH, "GET");
 
             JSONObject result = executeAndParse();

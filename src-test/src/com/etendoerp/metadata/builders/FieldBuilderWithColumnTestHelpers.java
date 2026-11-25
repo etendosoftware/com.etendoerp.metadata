@@ -29,7 +29,7 @@ import java.lang.reflect.Method;
 
 import org.codehaus.jettison.json.JSONException;
 import org.codehaus.jettison.json.JSONObject;
-import org.hibernate.criterion.Criterion;
+import org.openbravo.dal.service.Restriction;
 import org.mockito.MockedConstruction;
 import org.openbravo.dal.service.OBCriteria;
 import org.openbravo.dal.service.OBDal;
@@ -107,7 +107,7 @@ final class FieldBuilderWithColumnTestHelpers {
   static void setupOBDalWithTabCriteria(OBDal obDal, Table table, OBCriteria<Tab> criteria) {
     when(obDal.get(eq(Table.class), any())).thenReturn(table);
     when(obDal.createCriteria(Tab.class)).thenReturn(criteria);
-    when(criteria.add(any(Criterion.class))).thenReturn(criteria);
+    when(criteria.add(any(Restriction.class))).thenReturn(criteria);
     when(criteria.setMaxResults(anyInt())).thenReturn(criteria);
     when(criteria.uniqueResult()).thenReturn(null);
   }

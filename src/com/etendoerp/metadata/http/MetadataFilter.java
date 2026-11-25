@@ -294,7 +294,7 @@ public class MetadataFilter implements Filter {
             return original;
         }
         String normalizedPath = pathInfo.substring(ssoIdx);
-        return new javax.servlet.http.HttpServletRequestWrapper(original) {
+        return new jakarta.servlet.http.HttpServletRequestWrapper(original) {
             @Override
             public String getPathInfo() {
                 return normalizedPath;

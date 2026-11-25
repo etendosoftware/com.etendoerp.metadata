@@ -219,7 +219,7 @@ class FavoritesServiceTest {
         assertTrue(output.contains(MENU_ID));
         verify(mockFav).setMenu(mockMenu);
         verify(mockFav).setSequenceNo(30L);
-        verify(session).save(mockFav);
+        verify(obDal).save(mockFav);
     }
 
     @Test

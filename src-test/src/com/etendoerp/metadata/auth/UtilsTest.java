@@ -356,7 +356,7 @@ public class UtilsTest extends OBBaseTest {
      */
     @Test
     public void testDecodeBearerTokenReturnsNullWhenHeaderMissing() {
-        javax.servlet.http.HttpServletRequest request = mock(javax.servlet.http.HttpServletRequest.class);
+        jakarta.servlet.http.HttpServletRequest request = mock(jakarta.servlet.http.HttpServletRequest.class);
         when(request.getHeader(AUTHORIZATION_HEADER)).thenReturn(null);
 
         assertEquals(null, Utils.decodeBearerToken(request));
@@ -367,7 +367,7 @@ public class UtilsTest extends OBBaseTest {
      */
     @Test
     public void testDecodeBearerTokenReturnsNullWhenNotBearer() {
-        javax.servlet.http.HttpServletRequest request = mock(javax.servlet.http.HttpServletRequest.class);
+        jakarta.servlet.http.HttpServletRequest request = mock(jakarta.servlet.http.HttpServletRequest.class);
         when(request.getHeader(AUTHORIZATION_HEADER)).thenReturn("Basic abc123");
 
         assertEquals(null, Utils.decodeBearerToken(request));
@@ -378,7 +378,7 @@ public class UtilsTest extends OBBaseTest {
      */
     @Test
     public void testDecodeBearerTokenReturnsNullWhenTokenBlank() {
-        javax.servlet.http.HttpServletRequest request = mock(javax.servlet.http.HttpServletRequest.class);
+        jakarta.servlet.http.HttpServletRequest request = mock(jakarta.servlet.http.HttpServletRequest.class);
         when(request.getHeader(AUTHORIZATION_HEADER)).thenReturn("Bearer    ");
 
         assertEquals(null, Utils.decodeBearerToken(request));
@@ -390,7 +390,7 @@ public class UtilsTest extends OBBaseTest {
     @Test
     public void testDecodeBearerTokenDelegatesToDecodeToken() {
         try (MockedStatic<SecureWebServicesUtils> swsUtilsMock = mockStatic(SecureWebServicesUtils.class)) {
-            javax.servlet.http.HttpServletRequest request = mock(javax.servlet.http.HttpServletRequest.class);
+            jakarta.servlet.http.HttpServletRequest request = mock(jakarta.servlet.http.HttpServletRequest.class);
             when(request.getHeader(AUTHORIZATION_HEADER)).thenReturn("Bearer test-token");
             DecodedJWT decodedJWT = mock(DecodedJWT.class);
             swsUtilsMock.when(() -> SecureWebServicesUtils.decodeToken(TEST_TOKEN)).thenReturn(decodedJWT);
@@ -405,7 +405,7 @@ public class UtilsTest extends OBBaseTest {
     @Test
     public void testDecodeBearerTokenReturnsNullWhenDecodeThrows() {
         try (MockedStatic<SecureWebServicesUtils> swsUtilsMock = mockStatic(SecureWebServicesUtils.class)) {
-            javax.servlet.http.HttpServletRequest request = mock(javax.servlet.http.HttpServletRequest.class);
+            jakarta.servlet.http.HttpServletRequest request = mock(jakarta.servlet.http.HttpServletRequest.class);
             when(request.getHeader(AUTHORIZATION_HEADER)).thenReturn("Bearer garbage");
             swsUtilsMock.when(() -> SecureWebServicesUtils.decodeToken("garbage"))
                     .thenThrow(new RuntimeException("bad token"));
@@ -419,7 +419,7 @@ public class UtilsTest extends OBBaseTest {
      */
     @Test
     public void testExtractBearerTokenReturnsNullWhenHeaderMissing() {
-        javax.servlet.http.HttpServletRequest request = mock(javax.servlet.http.HttpServletRequest.class);
+        jakarta.servlet.http.HttpServletRequest request = mock(jakarta.servlet.http.HttpServletRequest.class);
         when(request.getHeader(AUTHORIZATION_HEADER)).thenReturn(null);
 
         assertEquals(null, Utils.extractBearerToken(request));
@@ -430,7 +430,7 @@ public class UtilsTest extends OBBaseTest {
      */
     @Test
     public void testExtractBearerTokenReturnsNullWhenNotBearer() {
-        javax.servlet.http.HttpServletRequest request = mock(javax.servlet.http.HttpServletRequest.class);
+        jakarta.servlet.http.HttpServletRequest request = mock(jakarta.servlet.http.HttpServletRequest.class);
         when(request.getHeader(AUTHORIZATION_HEADER)).thenReturn("Basic abc123");
 
         assertEquals(null, Utils.extractBearerToken(request));
@@ -441,7 +441,7 @@ public class UtilsTest extends OBBaseTest {
      */
     @Test
     public void testExtractBearerTokenReturnsNullWhenTokenBlank() {
-        javax.servlet.http.HttpServletRequest request = mock(javax.servlet.http.HttpServletRequest.class);
+        jakarta.servlet.http.HttpServletRequest request = mock(jakarta.servlet.http.HttpServletRequest.class);
         when(request.getHeader(AUTHORIZATION_HEADER)).thenReturn("Bearer    ");
 
         assertEquals(null, Utils.extractBearerToken(request));
@@ -452,7 +452,7 @@ public class UtilsTest extends OBBaseTest {
      */
     @Test
     public void testExtractBearerTokenReturnsRawToken() {
-        javax.servlet.http.HttpServletRequest request = mock(javax.servlet.http.HttpServletRequest.class);
+        jakarta.servlet.http.HttpServletRequest request = mock(jakarta.servlet.http.HttpServletRequest.class);
         when(request.getHeader(AUTHORIZATION_HEADER)).thenReturn("Bearer some.raw.token");
 
         assertEquals("some.raw.token", Utils.extractBearerToken(request));

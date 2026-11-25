@@ -16,7 +16,7 @@
  */
 package com.etendoerp.metadata.auth;
 
-import javax.servlet.ServletException;
+import jakarta.servlet.ServletException;
 
 import org.apache.commons.lang3.StringUtils;
 import org.openbravo.base.secureApp.DefaultValidationException;

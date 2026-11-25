@@ -125,7 +125,7 @@ class FavoritesServiceCoverageTest extends AbstractMockedContextTest {
     void saveExceptionEvictsEntityAndRethrows() throws Exception {
         runWithFavoritesContext(() -> {
             UserFavorite mockFav = setupToggleAddScenario(10L);
-            doThrow(new RuntimeException("constraint violation")).when(session).save(any());
+            doThrow(new RuntimeException("constraint violation")).when(obDal).save(any());
 
             FavoritesService svc = new FavoritesService(request, response);
             assertThrows(InternalServerException.class, svc::process);

@@ -22,17 +22,22 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.CALLS_REAL_METHODS;
+import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.Date;
 import java.util.List;
@@ -40,21 +45,21 @@ import java.util.Set;
 
 import org.codehaus.jettison.json.JSONArray;
 import org.codehaus.jettison.json.JSONObject;
-import org.hibernate.criterion.Criterion;
-import org.hibernate.criterion.Order;
 import org.openbravo.base.exception.OBSecurityException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
-import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.mockito.Mock;
+import org.mockito.MockedStatic;
 import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 import org.openbravo.dal.service.OBCriteria;
+import org.openbravo.dal.service.Restrictions;
 import org.openbravo.model.ad.access.Role;
 import org.openbravo.model.ad.access.WindowAccess;
 import org.openbravo.model.ad.ui.Process;
@@ -86,6 +91,7 @@ class ProcessMonitorServiceTest extends AbstractMockedContextTest {
     private static final String SINCE = "since";
     private static final String EXECUTIONS = "executions";
     private static final String BOOM = "java.lang.IllegalStateException: boom";
+    private static final String P_BACKGROUND = "p." + Process.PROPERTY_BACKGROUND;
 
     @Mock private Role role;
 
@@ -259,30 +265,40 @@ class ProcessMonitorServiceTest extends AbstractMockedContextTest {
         return criteria;
     }
 
-    private static List<String> addedRestrictions(OBCriteria<ProcessRun> criteria) {
-        ArgumentCaptor<Criterion> captor = ArgumentCaptor.forClass(Criterion.class);
-        verify(criteria, atLeastOnce()).add(captor.capture());
-        List<String> result = new ArrayList<>();
-        captor.getAllValues().forEach(c -> result.add(c.toString()));
-        return result;
+    /**
+     * Runs a list call while spying on the {@link Restrictions} factory, so tests can verify which
+     * restrictions were built (the DAL restrictions are JPA predicates without a readable toString).
+     */
+    private OBCriteria<ProcessRun> runListSpyingRestrictions(int runningCount,
+            RestrictionsVerification verification) throws Exception {
+        try (MockedStatic<Restrictions> restrictions = mockStatic(Restrictions.class, CALLS_REAL_METHODS)) {
+            OBCriteria<ProcessRun> criteria = runList(Collections.emptyList(), runningCount);
+            verify(criteria, atLeastOnce()).add(any());
+            verification.verify(restrictions);
+            return criteria;
+        }
     }
 
-    private static boolean anyContains(List<String> values, String fragment) {
-        return values.stream().anyMatch(v -> v.contains(fragment));
+    @FunctionalInterface
+    private interface RestrictionsVerification {
+        void verify(MockedStatic<Restrictions> restrictions);
+    }
+
+    private static Collection<?> emptyCollection() {
+        return argThat(Collection::isEmpty);
     }
 
     @Test
     void listAppliesBackgroundFilterOrderAndLimit() throws Exception {
         when(request.getPathInfo()).thenReturn(PATH);
         runWithMockedContext(() -> {
-            OBCriteria<ProcessRun> c = runList(Collections.emptyList(), 7);
-            List<String> added = addedRestrictions(c);
-            assertTrue(anyContains(added, "p.background=true"), added.toString());
-            assertFalse(anyContains(added, "updated>"), added.toString());
-            ArgumentCaptor<Order> orders = ArgumentCaptor.forClass(Order.class);
-            verify(c, times(2)).addOrder(orders.capture());
-            assertEquals("updated desc", orders.getAllValues().get(0).toString());
-            assertEquals("id desc", orders.getAllValues().get(1).toString());
+            OBCriteria<ProcessRun> c = runListSpyingRestrictions(7, r -> {
+                r.verify(() -> Restrictions.eq(P_BACKGROUND, true), atLeastOnce());
+                r.verify(() -> Restrictions.gt(eq(ProcessRun.PROPERTY_UPDATED), any()), never());
+            });
+            InOrder orders = inOrder(c);
+            orders.verify(c).addOrderBy(ProcessRun.PROPERTY_UPDATED, false);
+            orders.verify(c).addOrderBy(ProcessRun.PROPERTY_ID, false);
             verify(c).setMaxResults(ProcessMonitorService.DEFAULT_LIMIT + 1);
             assertEquals(7, new JSONObject(responseCapture.toString()).getInt("runningCount"));
         });
@@ -294,12 +310,11 @@ class ProcessMonitorServiceTest extends AbstractMockedContextTest {
         when(request.getParameter(SINCE)).thenReturn("1000");
         when(request.getParameter("limit")).thenReturn("5");
         runWithMockedContext(() -> {
-            OBCriteria<ProcessRun> c = runList(Collections.emptyList(), 0);
-            assertTrue(anyContains(addedRestrictions(c), "updated>"));
-            ArgumentCaptor<Order> orders = ArgumentCaptor.forClass(Order.class);
-            verify(c, times(2)).addOrder(orders.capture());
-            assertEquals("updated asc", orders.getAllValues().get(0).toString());
-            assertEquals("id asc", orders.getAllValues().get(1).toString());
+            OBCriteria<ProcessRun> c = runListSpyingRestrictions(0,
+                    r -> r.verify(() -> Restrictions.gt(eq(ProcessRun.PROPERTY_UPDATED), any()), atLeastOnce()));
+            InOrder orders = inOrder(c);
+            orders.verify(c).addOrderBy(ProcessRun.PROPERTY_UPDATED, true);
+            orders.verify(c).addOrderBy(ProcessRun.PROPERTY_ID, true);
             verify(c).setMaxResults(6);
         });
     }
@@ -310,9 +325,10 @@ class ProcessMonitorServiceTest extends AbstractMockedContextTest {
         when(request.getParameter(BACKGROUND)).thenReturn("false");
         when(request.getParameter("processId")).thenReturn("PID9");
         runWithMockedContext(() -> {
-            List<String> added = addedRestrictions(runList(Collections.emptyList(), 0));
-            assertFalse(anyContains(added, BACKGROUND), added.toString());
-            assertTrue(anyContains(added, "p.id=PID9"), added.toString());
+            runListSpyingRestrictions(0, r -> {
+                r.verify(() -> Restrictions.eq(eq(P_BACKGROUND), any()), never());
+                r.verify(() -> Restrictions.eq("p.id", "PID9"), atLeastOnce());
+            });
         });
     }
 
@@ -331,8 +347,8 @@ class ProcessMonitorServiceTest extends AbstractMockedContextTest {
         when(request.getPathInfo()).thenReturn(PATH);
         when(request.getParameter(STATUS)).thenReturn("failed");
         runWithMockedContext(() -> {
-            List<String> added = addedRestrictions(runList(Collections.emptyList(), 0));
-            assertTrue(anyContains(added, "status in (ERR)"), added.toString());
+            runListSpyingRestrictions(0, r -> r.verify(
+                    () -> Restrictions.in(eq(ProcessRun.PROPERTY_STATUS), eq(List.of("ERR"))), atLeastOnce()));
         });
     }
 
@@ -341,10 +357,13 @@ class ProcessMonitorServiceTest extends AbstractMockedContextTest {
         when(request.getPathInfo()).thenReturn(PATH);
         when(request.getParameter(STATUS)).thenReturn("OTHER");
         runWithMockedContext(() -> {
-            List<String> added = addedRestrictions(runList(Collections.emptyList(), 0));
-            assertFalse(anyContains(added, "in ()"), added.toString());
-            assertTrue(anyContains(added, "status is null"), added.toString());
-            assertTrue(anyContains(added, "not status in (PRC, SUC, ERR)"), added.toString());
+            runListSpyingRestrictions(0, r -> {
+                r.verify(() -> Restrictions.in(eq(ProcessRun.PROPERTY_STATUS), emptyCollection()), never());
+                r.verify(() -> Restrictions.isNull(ProcessRun.PROPERTY_STATUS), atLeastOnce());
+                r.verify(() -> Restrictions.in(eq(ProcessRun.PROPERTY_STATUS),
+                        eq(ProcessMonitorService.KNOWN_CODES)), atLeastOnce());
+                r.verify(() -> Restrictions.not(any()), atLeastOnce());
+            });
         });
     }
 
@@ -353,9 +372,10 @@ class ProcessMonitorServiceTest extends AbstractMockedContextTest {
         when(request.getPathInfo()).thenReturn(PATH);
         when(request.getParameter(STATUS)).thenReturn("RUNNING,OTHER");
         runWithMockedContext(() -> {
-            List<String> added = addedRestrictions(runList(Collections.emptyList(), 0));
-            assertTrue(anyContains(added, "status in (PRC)"), added.toString());
-            assertTrue(anyContains(added, "status is null"), added.toString());
+            runListSpyingRestrictions(0, r -> {
+                r.verify(() -> Restrictions.in(eq(ProcessRun.PROPERTY_STATUS), eq(List.of("PRC"))), atLeastOnce());
+                r.verify(() -> Restrictions.isNull(ProcessRun.PROPERTY_STATUS), atLeastOnce());
+            });
         });
     }
 

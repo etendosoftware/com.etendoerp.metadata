@@ -17,7 +17,7 @@
 
 package com.etendoerp.metadata.http;
 
-import javax.servlet.http.HttpSession;
+import jakarta.servlet.http.HttpSession;
 import java.io.Serializable;
 import java.util.UUID;
 import java.util.regex.Matcher;

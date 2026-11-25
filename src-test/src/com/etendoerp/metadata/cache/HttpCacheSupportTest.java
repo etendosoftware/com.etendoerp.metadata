@@ -31,7 +31,7 @@ import static org.mockito.Mockito.when;
 
 import java.util.Date;
 
-import javax.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletRequest;
 
 import org.hibernate.query.Query;
 import org.junit.jupiter.api.Test;

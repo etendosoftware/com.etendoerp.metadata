@@ -188,7 +188,7 @@ class RecentDocumentsServiceTest extends AbstractMockedContextTest {
             verify(mockDoc).setRecordID(RECORD_ID);
             verify(mockDoc).setIdentifier(IDENTIFIER_VALUE);
             verify(mockDoc).setTabLevel(0L);
-            verify(session).saveOrUpdate(mockDoc);
+            verify(obDal).save(mockDoc);
             verify(obDal, times(1)).flush();
 
             String output = responseCapture.toString();
@@ -212,7 +212,7 @@ class RecentDocumentsServiceTest extends AbstractMockedContextTest {
             verify(existing, never()).setRecordID(anyString());
             verify(existing).setIdentifier(IDENTIFIER_VALUE);
             verify(existing).setTabLevel(0L);
-            verify(session).saveOrUpdate(existing);
+            verify(obDal).save(existing);
             verify(obProvider, never()).get(RecentDocument.class);
         });
     }

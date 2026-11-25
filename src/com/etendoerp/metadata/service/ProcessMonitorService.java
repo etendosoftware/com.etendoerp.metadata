@@ -28,19 +28,18 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 
-import javax.servlet.http.HttpServletRequest;
-import javax.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 
 import org.codehaus.jettison.json.JSONArray;
 import org.codehaus.jettison.json.JSONException;
 import org.codehaus.jettison.json.JSONObject;
-import org.hibernate.criterion.Criterion;
-import org.hibernate.criterion.Order;
-import org.hibernate.criterion.Restrictions;
 import org.openbravo.base.exception.OBSecurityException;
 import org.openbravo.dal.core.OBContext;
 import org.openbravo.dal.service.OBCriteria;
 import org.openbravo.dal.service.OBDal;
+import org.openbravo.dal.service.Restriction;
+import org.openbravo.dal.service.Restrictions;
 import org.openbravo.model.ad.access.Role;
 import org.openbravo.model.ad.access.WindowAccess;
 import org.openbravo.model.ad.ui.Process;
@@ -212,9 +211,9 @@ public class ProcessMonitorService extends MetadataService {
             criteria.add(Restrictions.gt(ProcessRun.PROPERTY_UPDATED, since));
         }
         // Initial load: newest first. Delta polling: oldest first, so the cursor never skips rows.
-        criteria.addOrder(delta ? Order.asc(ProcessRun.PROPERTY_UPDATED) : Order.desc(ProcessRun.PROPERTY_UPDATED));
+        criteria.addOrderBy(ProcessRun.PROPERTY_UPDATED, delta);
         // Deterministic tiebreaker for rows sharing the same updated timestamp
-        criteria.addOrder(delta ? Order.asc(ProcessRun.PROPERTY_ID) : Order.desc(ProcessRun.PROPERTY_ID));
+        criteria.addOrderBy(ProcessRun.PROPERTY_ID, delta);
         criteria.setMaxResults(limit + 1);
         List<ProcessRun> runs = criteria.list();
 
@@ -250,8 +249,8 @@ public class ProcessMonitorService extends MetadataService {
     private OBCriteria<ProcessRun> baseCriteria(boolean background, String processId) {
         OBCriteria<ProcessRun> criteria = OBDal.getReadOnlyInstance().createCriteria(ProcessRun.class);
         if (background || (processId != null && !processId.isEmpty())) {
-            criteria.createAlias(ProcessRun.PROPERTY_PROCESSREQUEST, "pr");
-            criteria.createAlias("pr." + ProcessRequest.PROPERTY_PROCESS, "p");
+            // OBCriteria resolves alias paths from the root entity, so join processRequest.process directly
+            criteria.createAlias(ProcessRun.PROPERTY_PROCESSREQUEST + "." + ProcessRequest.PROPERTY_PROCESS, "p");
             if (background) {
                 criteria.add(Restrictions.eq("p." + Process.PROPERTY_BACKGROUND, true));
             }
@@ -272,7 +271,7 @@ public class ProcessMonitorService extends MetadataService {
         }
         if (statuses.contains(MonitorStatus.OTHER)) {
             // OTHER = null status, or any code that is not RUNNING/COMPLETED/FAILED. NOT IN never matches NULL.
-            Criterion other = Restrictions.or(Restrictions.isNull(ProcessRun.PROPERTY_STATUS),
+            Restriction other = Restrictions.or(Restrictions.isNull(ProcessRun.PROPERTY_STATUS),
                     Restrictions.not(Restrictions.in(ProcessRun.PROPERTY_STATUS, KNOWN_CODES)));
             criteria.add(codes.isEmpty() ? other
                     : Restrictions.or(Restrictions.in(ProcessRun.PROPERTY_STATUS, codes), other));

@@ -29,7 +29,7 @@ import org.openbravo.dal.service.OBQuery;
 import org.openbravo.model.ad.ui.Tab;
 import org.apache.commons.lang3.StringUtils;
 
-import javax.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletRequest;
 import java.util.List;
 import java.util.Set;
 

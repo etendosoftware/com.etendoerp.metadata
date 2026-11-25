@@ -31,8 +31,8 @@ import org.openbravo.model.ad.access.User;
 import org.openbravo.model.ad.ui.Tab;
 import org.openbravo.model.ad.ui.Window;
 
-import javax.servlet.http.HttpServletRequest;
-import javax.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.util.Date;
 import java.util.List;
@@ -140,7 +140,7 @@ public class RecentDocumentsService extends MetadataService {
         doc.setViewedAt(new Date());
 
         try {
-            OBDal.getInstance().getSession().saveOrUpdate(doc);
+            OBDal.getInstance().save(doc);
             OBDal.getInstance().flush();
         } catch (Exception e) {
             OBDal.getInstance().getSession().evict(doc);
