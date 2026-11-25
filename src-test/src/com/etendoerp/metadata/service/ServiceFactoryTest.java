@@ -46,6 +46,20 @@ class ServiceFactoryTest {
   }
 
   @Test
+  void getServiceReturnsLoginGuardService() {
+    MetadataService service = ServiceFactory.getService(mockRequestWithPath("/com.etendoerp.metadata.meta/login-guard"), mockResponse);
+    assertNotNull(service, SERVICE_NOT_NULL);
+    assertInstanceOf(LoginGuardService.class, service);
+  }
+
+  @Test
+  void getServiceReturnsLoginSessionService() {
+    MetadataService service = ServiceFactory.getService(mockRequestWithPath("/com.etendoerp.metadata.meta/login-session"), mockResponse);
+    assertNotNull(service, SERVICE_NOT_NULL);
+    assertInstanceOf(LoginSessionService.class, service);
+  }
+
+  @Test
   void getServiceReturnsMenuService() {
     MetadataService service = ServiceFactory.getService(mockRequestWithPath("/com.etendoerp.metadata.meta/menu"), mockResponse);
     assertNotNull(service, SERVICE_NOT_NULL);
@@ -102,10 +116,114 @@ class ServiceFactoryTest {
   }
 
   @Test
+  void getServiceReturnsSavedViewService() {
+    MetadataService service = ServiceFactory.getService(mockRequestWithPath("/com.etendoerp.metadata.meta/saved-views/abc-123"), mockResponse);
+    assertNotNull(service, SERVICE_NOT_NULL);
+    assertInstanceOf(SavedViewService.class, service);
+  }
+
+  @Test
+  void getServiceReturnsFormPersonalizationService() {
+    MetadataService service = ServiceFactory.getService(mockRequestWithPath("/com.etendoerp.metadata.meta/form-personalization"), mockResponse);
+    assertNotNull(service, SERVICE_NOT_NULL);
+    assertInstanceOf(FormPersonalizationService.class, service);
+  }
+
+  @Test
+  void getServiceReturnsInstancePurposeService() {
+    MetadataService service = ServiceFactory.getService(mockRequestWithPath("/com.etendoerp.metadata.meta/instance-purpose"), mockResponse);
+    assertNotNull(service, SERVICE_NOT_NULL);
+    assertInstanceOf(InstancePurposeService.class, service);
+  }
+
+  @Test
+  void getServiceReturnsSavedViewServiceForBasePathWithoutId() {
+    MetadataService service = ServiceFactory.getService(mockRequestWithPath("/com.etendoerp.metadata.meta/saved-views"), mockResponse);
+    assertNotNull(service, SERVICE_NOT_NULL);
+    assertInstanceOf(SavedViewService.class, service);
+  }
+
+  /**
+   * Verifies that the grid configuration path is routed to {@link GridConfigurationService}.
+   */
+  @Test
+  void getServiceReturnsGridConfigurationService() {
+    MetadataService service = ServiceFactory.getService(mockRequestWithPath("/com.etendoerp.metadata.meta/grid-configuration"), mockResponse);
+    assertNotNull(service, SERVICE_NOT_NULL);
+    assertInstanceOf(GridConfigurationService.class, service);
+  }
+
+  @Test
   void getServiceReturnsProcessMetadataService() {
     MetadataService service = ServiceFactory.getService(mockRequestWithPath("/com.etendoerp.metadata.meta/process/123"), mockResponse);
     assertNotNull(service, SERVICE_NOT_NULL);
     assertInstanceOf(ProcessMetadataService.class, service);
+  }
+
+  @Test
+  void getServiceReturnsPreferencesService() {
+    MetadataService service = ServiceFactory.getService(mockRequestWithPath("/com.etendoerp.metadata.meta/preferences"), mockResponse);
+    assertNotNull(service, SERVICE_NOT_NULL);
+    assertInstanceOf(PreferencesService.class, service);
+  }
+
+  /** The /recent-items path is routed to {@link RecentItemsService}. No checked exceptions are thrown. */
+  @Test
+  void getServiceReturnsRecentItemsService() {
+    MetadataService service = ServiceFactory.getService(mockRequestWithPath("/com.etendoerp.metadata.meta/recent-items"), mockResponse);
+    assertNotNull(service, SERVICE_NOT_NULL);
+    assertInstanceOf(RecentItemsService.class, service);
+  }
+
+  /** Both the list and the detail process-monitor paths are routed to {@link ProcessMonitorService}. */
+  @Test
+  void getServiceReturnsProcessMonitorService() {
+    assertInstanceOf(ProcessMonitorService.class,
+        ServiceFactory.getService(mockRequestWithPath("/com.etendoerp.metadata.meta/process-monitor"), mockResponse));
+    assertInstanceOf(ProcessMonitorService.class,
+        ServiceFactory.getService(mockRequestWithPath("/com.etendoerp.metadata.meta/process-monitor/ABC"), mockResponse));
+  }
+
+  @Test
+  void getServiceReturnsEmailSendService() {
+    MetadataService service = ServiceFactory.getService(mockRequestWithPath("/com.etendoerp.metadata.meta/email/send"), mockResponse);
+    assertNotNull(service, SERVICE_NOT_NULL);
+    assertInstanceOf(EmailSendService.class, service);
+  }
+
+  @Test
+  void getServiceReturnsEmailConfigService() {
+    MetadataService service = ServiceFactory.getService(mockRequestWithPath("/com.etendoerp.metadata.meta/email/config"), mockResponse);
+    assertNotNull(service, SERVICE_NOT_NULL);
+    assertInstanceOf(EmailConfigService.class, service);
+  }
+
+  @Test
+  void getServiceReturnsEmailAttachmentService() {
+    MetadataService service = ServiceFactory.getService(mockRequestWithPath("/com.etendoerp.metadata.meta/email/attachments"), mockResponse);
+    assertNotNull(service, SERVICE_NOT_NULL);
+    assertInstanceOf(EmailAttachmentService.class, service);
+  }
+
+  @Test
+  void getServiceReturnsEmailService() {
+    MetadataService service = ServiceFactory.getService(mockRequestWithPath("/com.etendoerp.metadata.meta/email/other"), mockResponse);
+    assertNotNull(service, SERVICE_NOT_NULL);
+    assertInstanceOf(EmailService.class, service);
+  }
+
+  @Test
+  void getServiceReturnsReportAndProcessService() {
+    MetadataService service = ServiceFactory.getService(mockRequestWithPath("/com.etendoerp.metadata.meta/report-and-process/123"), mockResponse);
+    assertNotNull(service, SERVICE_NOT_NULL);
+    assertInstanceOf(ReportAndProcessService.class, service);
+  }
+
+  @Test
+  void getServiceReturnsProcessExecutionService() {
+    MetadataService service = ServiceFactory.getService(mockRequestWithPath("/com.etendoerp.metadata.meta/process-execution"), mockResponse);
+    assertNotNull(service, SERVICE_NOT_NULL);
+    assertInstanceOf(ProcessExecutionService.class, service);
   }
 
   @Test
@@ -233,6 +351,13 @@ class ServiceFactoryTest {
     }
   }
 
+
+  @Test
+  void normalizePathStripsMetaAndSwsPrefixes() {
+    assertEquals("/menu", ServiceFactory.normalizePath(mockRequestWithPath("/com.etendoerp.metadata.meta/menu")));
+    assertEquals("/menu", ServiceFactory.normalizePath(mockRequestWithPath("/com.etendoerp.metadata.sws/menu")));
+    assertEquals("", ServiceFactory.normalizePath(mockRequestWithPath(null)));
+  }
 
   /** Helper to create a mock HttpServletRequest with the specified path info. */
   private HttpServletRequest mockRequestWithPath(String path) {

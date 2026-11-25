@@ -17,6 +17,8 @@
 
 package com.etendoerp.metadata.utils;
 
+import static org.apache.http.HttpStatus.SC_CONFLICT;
+import static org.apache.http.HttpStatus.SC_FORBIDDEN;
 import static org.apache.http.HttpStatus.SC_INTERNAL_SERVER_ERROR;
 import static org.apache.http.HttpStatus.SC_METHOD_NOT_ALLOWED;
 import static org.apache.http.HttpStatus.SC_UNAUTHORIZED;
@@ -61,6 +63,8 @@ import org.openbravo.service.json.DataToJsonConverter;
 import java.io.BufferedReader;
 
 import com.etendoerp.metadata.builders.ProcessDefinitionBuilder;
+import com.etendoerp.metadata.exceptions.ConflictException;
+import com.etendoerp.metadata.exceptions.ForbiddenException;
 import com.etendoerp.metadata.exceptions.MethodNotAllowedException;
 import com.etendoerp.metadata.exceptions.NotFoundException;
 import com.etendoerp.metadata.exceptions.UnauthorizedException;
@@ -75,6 +79,7 @@ public class Utils {
     private Utils() { }
 
     private static final Logger logger = LogManager.getLogger(Utils.class);
+    private static final String GENERIC_ERROR_MESSAGE = "Error processing request";
     private static final MessageFactory messageFactory = new ParameterizedMessageFactory();
     private static final Map<String, Integer> exceptionStatusMap = buildExceptionMap();
     private static final DataToJsonConverter converter = new DataToJsonConverter();
@@ -93,6 +98,8 @@ public class Utils {
         map.put(MethodNotAllowedException.class.getName(), SC_METHOD_NOT_ALLOWED);
         map.put(UnprocessableContentException.class.getName(), SC_UNPROCESSABLE_ENTITY);
         map.put(NotFoundException.class.getName(), HttpStatus.SC_NOT_FOUND);
+        map.put(ConflictException.class.getName(), SC_CONFLICT);
+        map.put(ForbiddenException.class.getName(), SC_FORBIDDEN);
 
         return map;
     }
@@ -116,10 +123,10 @@ public class Utils {
     }
 
     /**
-     * Gets the referenced tab for a given property.
+     * Gets the referenced tab for a given property, filtering to active tabs only.
      *
      * @param referenced the property that references another entity
-     * @return the tab associated with the referenced entity, or null if not found
+     * @return the active tab associated with the referenced entity, or null if not found
      */
     public static Tab getReferencedTab(Property referenced) {
         OBDal dal = OBDal.getReadOnlyInstance();
@@ -128,6 +135,24 @@ public class Utils {
 
         return (Tab) dal.createCriteria(Tab.class).add(Restrictions.eq(Tab.PROPERTY_TABLE, table)).add(
                 Restrictions.eq(Tab.PROPERTY_ACTIVE, true)).setMaxResults(1).uniqueResult();
+    }
+
+    /**
+     * Gets the first Tab associated with the referenced entity's table, without filtering
+     * by active status. Mirrors the behavior of the original addReferencedProperty lookup.
+     *
+     * @param referenced the property that references another entity
+     * @return the first tab (active or inactive) for the referenced entity, or null if not found
+     */
+    public static Tab getAnyReferencedTab(Property referenced) {
+        OBDal dal = OBDal.getReadOnlyInstance();
+        String tableId = referenced.getEntity().getTableId();
+        Table table = dal.get(Table.class, tableId);
+        if (table == null) {
+            return null;
+        }
+        return (Tab) dal.createCriteria(Tab.class).add(Restrictions.eq(Tab.PROPERTY_TABLE, table))
+                .setMaxResults(1).uniqueResult();
     }
 
     /**
@@ -268,8 +293,15 @@ public class Utils {
             t = t.getCause();
         }
 
+        // Only our own client-error exceptions carry messages written for the client. Anything
+        // else (a 500, or a third-party exception) gets the generic message, since its text can
+        // leak SQL fragments, schema names, parser internals or file paths (ETP-6074 Finding 8).
+        // Callers already log the full detail server-side.
+        boolean clientMessage = getHttpStatusFor(t) < SC_INTERNAL_SERVER_ERROR
+                && t.getClass().getPackageName().equals(ConflictException.class.getPackageName());
+
         try {
-            json.put("error", t.getMessage());
+            json.put("error", clientMessage ? t.getMessage() : GENERIC_ERROR_MESSAGE);
         } catch (JSONException e) {
             logger.warn(e.getMessage(), e);
         }

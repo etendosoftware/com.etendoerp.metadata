@@ -19,7 +19,10 @@ package com.etendoerp.metadata.service;
 
 import com.etendoerp.metadata.exceptions.InternalServerException;
 import com.etendoerp.metadata.exceptions.NotFoundException;
+import com.etendoerp.metadata.exceptions.UnauthorizedException;
+import com.etendoerp.metadata.widgets.AlertAcknowledger;
 import com.etendoerp.metadata.widgets.DashboardLayoutResolver;
+import com.etendoerp.metadata.widgets.WidgetClassAccessRule;
 import org.codehaus.jettison.json.JSONArray;
 import org.codehaus.jettison.json.JSONObject;
 import org.hibernate.query.Query;
@@ -40,6 +43,7 @@ import static com.etendoerp.metadata.utils.Constants.*;
  * PUT    /dashboard/layout        → save position/size/visibility changes
  * POST   /dashboard/widget        → add a new widget instance
  * DELETE /dashboard/widget/{id}   → remove or shadow-hide a widget instance
+ * POST   /dashboard/alerts/acknowledge → mark pending alerts of the current user as read
  */
 public class DashboardService extends MetadataService {
 
@@ -49,6 +53,8 @@ public class DashboardService extends MetadataService {
     private static final String HEIGHT = "height";
     private static final String IS_VISIBLE = "isVisible";
     private static final String VISIBLE = "visible";
+    private static final String IS_COLLAPSED = "isCollapsed";
+    private static final String COLLAPSED = "collapsed";
     private static final String USER_ID = "userId";
     private static final String ROLE_ID = "roleId";
     private static final String CLASS_ID = "classId";
@@ -57,6 +63,8 @@ public class DashboardService extends MetadataService {
     private static final String PARAMS = "params";
     private static final String PARAMETERS = "parameters";
     private static final String INVALID_VALUE_FOR_PARAM = "Invalid value for parameter '";
+    private static final String ACKNOWLEDGE_ALERTS_PATH = "/alerts/acknowledge";
+    private static final String ALERT_IDS = "alertIds";
 
     /**
      * Creates a new DashboardService.
@@ -75,7 +83,9 @@ public class DashboardService extends MetadataService {
 
         try {
             OBContext.setAdminMode(true);
-            if (GET.equals(method) && path.endsWith("/layout")) {
+            if (POST.equals(method) && path.endsWith(ACKNOWLEDGE_ALERTS_PATH)) {
+                handleAcknowledgeAlerts();
+            } else if (GET.equals(method) && path.endsWith("/layout")) {
                 handleGetLayout();
             } else if (PUT.equals(method) && path.endsWith("/layout")) {
                 handlePutLayout();
@@ -83,7 +93,7 @@ public class DashboardService extends MetadataService {
                 handlePostWidget();
             } else if (DELETE.equals(method) && path.contains("/widget/")) {
                 handleDeleteWidget(extractLastSegment(path));
-            } else if (PATCH.equals(method) && path.contains("/widget/") && path.endsWith("/params")) {
+            } else if (PUT.equals(method) && path.contains("/widget/") && path.endsWith("/params")) {
                 handlePatchWidgetParams(extractSecondToLastSegment(path));
             } else {
                 throw new NotFoundException();
@@ -150,7 +160,7 @@ public class DashboardService extends MetadataService {
         String updateHql =
             "update etmeta_Dashboard_Widget dw set " +
             "dw.columnPosition = :col, dw.rowPosition = :row, " +
-            "dw.width = :width, dw.height = :height, dw.visible = :visible " +
+            "dw.width = :width, dw.height = :height, dw.visible = :visible, dw.collapsed = :collapsed " +
             "where dw.id = :id " +
             (isAdmin ? "" : "and dw.user.id = :userId and dw.role.id = :roleId");
 
@@ -160,6 +170,7 @@ public class DashboardService extends MetadataService {
         q.setParameter(WIDTH,   java.math.BigDecimal.valueOf(w.optDouble(WIDTH, 2)));
         q.setParameter(HEIGHT,  java.math.BigDecimal.valueOf(w.optDouble(HEIGHT, 1)));
         q.setParameter(VISIBLE, w.optBoolean(IS_VISIBLE, true));
+        q.setParameter(COLLAPSED, w.optBoolean(IS_COLLAPSED, false));
         q.setParameter("id",      instanceId);
         if (!isAdmin) {
             q.setParameter(USER_ID, userId);
@@ -198,7 +209,7 @@ public class DashboardService extends MetadataService {
             .createQuery(
                 "update etmeta_Dashboard_Widget dw set " +
                 "dw.columnPosition = :col, dw.rowPosition = :row, " +
-                "dw.width = :width, dw.height = :height, dw.visible = :visible " +
+                "dw.width = :width, dw.height = :height, dw.visible = :visible, dw.collapsed = :collapsed " +
                 "where dw.widgetClass.id = :classId and dw.layer = 'USER' " +
                 "and dw.user.id = :userId and dw.role.id = :roleId")
             .setParameter("col",     java.math.BigDecimal.valueOf(w.optDouble("col", 0)))
@@ -206,6 +217,7 @@ public class DashboardService extends MetadataService {
             .setParameter(WIDTH,   java.math.BigDecimal.valueOf(w.optDouble(WIDTH, 2)))
             .setParameter(HEIGHT,  java.math.BigDecimal.valueOf(w.optDouble(HEIGHT, 1)))
             .setParameter(VISIBLE, w.optBoolean(IS_VISIBLE, true))
+            .setParameter(COLLAPSED, w.optBoolean(IS_COLLAPSED, false))
             .setParameter(CLASS_ID, classId)
             .setParameter(USER_ID,  userId)
             .setParameter(ROLE_ID,  roleId)
@@ -216,13 +228,14 @@ public class DashboardService extends MetadataService {
         // No USER override yet — insert one
         String newId = UUID.randomUUID().toString().replace("-", "");
         String isVisible = w.optBoolean(IS_VISIBLE, true) ? "Y" : "N";
+        String isCollapsed = w.optBoolean(IS_COLLAPSED, false) ? "Y" : "N";
         String insertSql =
             "INSERT INTO etmeta_dashboard_widget " +
             "(etmeta_dashboard_widget_id, etmeta_widget_class_id, layer, ad_client_id, ad_org_id, " +
-            " ad_user_id, ad_role_id, col_position, row_position, width, height, isvisible, seqno, " +
+            " ad_user_id, ad_role_id, col_position, row_position, width, height, isvisible, iscollapsed, seqno, " +
             " parameters_json, isactive, created, createdby, updated, updatedby) " +
             "VALUES (:id, :classId, 'USER', :clientId, '0', " +
-            " :userId, :roleId, :col, :row, :width, :height, :visible, :seqno, " +
+            " :userId, :roleId, :col, :row, :width, :height, :visible, :collapsed, :seqno, " +
             " :params, 'Y', NOW(), :uid, NOW(), :uid)";
 
         org.hibernate.query.NativeQuery<?> ins =
@@ -237,10 +250,27 @@ public class DashboardService extends MetadataService {
         ins.setParameter(WIDTH,    w.optDouble(WIDTH, 2));
         ins.setParameter(HEIGHT,   w.optDouble(HEIGHT, 1));
         ins.setParameter(VISIBLE,  isVisible);
+        ins.setParameter(COLLAPSED, isCollapsed);
         ins.setParameter(SEQNO,    seqno != null ? seqno.intValue() : 10);
         ins.setParameter(PARAMS,   params);
         ins.setParameter("uid",      userId);
         ins.executeUpdate();
+    }
+
+    /**
+     * Marks the given alerts as read. Body: {@code {"alertIds": ["..."]}}; response:
+     * {@code {"acknowledged": n}}. Only alerts the user receives are changed (see {@link AlertAcknowledger}).
+     *
+     * @throws Exception if the body cannot be read or the response written
+     */
+    private void handleAcknowledgeAlerts() throws Exception {
+        JSONArray ids = parseJsonBody().optJSONArray(ALERT_IDS);
+        java.util.List<String> alertIds = new java.util.ArrayList<>();
+        for (int i = 0; ids != null && i < ids.length(); i++) {
+            alertIds.add(ids.getString(i));
+        }
+        int acknowledged = new AlertAcknowledger().acknowledge(alertIds, OBContext.getOBContext());
+        write(new JSONObject().put("acknowledged", acknowledged));
     }
 
     private void handlePostWidget() throws Exception {
@@ -250,6 +280,10 @@ public class DashboardService extends MetadataService {
         String userId     = OBContext.getOBContext().getUser().getId();
         String roleId     = OBContext.getOBContext().getRole().getId();
         String clientId   = OBContext.getOBContext().getCurrentClient().getId();
+
+        if (!WidgetClassAccessRule.isAllowed(classId, roleId)) {
+            throw new UnauthorizedException("Widget type not allowed for this role");
+        }
 
         // Remove USER shadow record (isvisible=N) so the new widget is not hidden
         OBDal.getInstance().getSession()

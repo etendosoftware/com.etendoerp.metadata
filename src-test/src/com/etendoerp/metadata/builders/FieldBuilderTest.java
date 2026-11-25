@@ -18,6 +18,8 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockConstruction;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.spy;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.lang.reflect.Method;
@@ -30,6 +32,9 @@ import org.codehaus.jettison.json.JSONObject;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullAndEmptySource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mock;
 import org.mockito.MockedConstruction;
 import org.mockito.MockedStatic;
@@ -127,7 +132,19 @@ class FieldBuilderTest {
   private static final String VALUE_PROPERTY = "valueProperty";
   private static final String DISPLAY_PROPERTY = "displayProperty";
   private static final String SEARCH_FIELD = "searchField";
+  private static final String GET_HQL_NAME_METHOD = "getHqlName";
+  private static final String SPACED_FIELD_NAME = "Test Field";
+  private static final String CAMEL_CASED_FIELD_NAME = "testField";
+  private static final String DOTTED_PROPERTY = "finPayment.paymentDate";
+  private static final String DOTTED_PROPERTY_FIELD_NAME = "finPayment$paymentDate";
   private static final String TEST_TABLE = "TestTable";
+  private static final String PAYMENT_TERMS = "paymentTerms";
+  private static final String OUT_FIELDS_KEY = "outFields";
+  private static final String SELECTOR_FIELD_PROPERTY_KEY = "selectorFieldProperty";
+  private static final String TARGET_COLUMN_NAME_KEY = "targetColumnName";
+  private static final String TARGET_HQL_NAME_KEY = "targetHqlName";
+  private static final String CURRENCY = "currency";
+  private static final String STORAGE_BIN = "storageBin";
 
   /**
    * Sets up the necessary mocks and their behaviors before each test.
@@ -614,6 +631,72 @@ class FieldBuilderTest {
   }
 
   /**
+   * Tests that getHqlName names a property field whose path crosses a related record after its
+   * path, as Classic does, without resolving the column of the related table.
+   *
+   * @throws ReflectiveOperationException if the method cannot be found or invoked
+   */
+  @Test
+  void testGetHqlNameUsesPropertyFieldNameForDottedProperty() throws ReflectiveOperationException {
+    when(field.getProperty()).thenReturn(DOTTED_PROPERTY);
+
+    assertEquals(DOTTED_PROPERTY_FIELD_NAME, invokeGetHqlName(field));
+    verify(field, never()).getColumn();
+  }
+
+  /**
+   * Tests that getHqlName keeps resolving a single-segment property field through its column,
+   * since such a property is already a property of the tab's own entity.
+   *
+   * @throws ReflectiveOperationException if the method cannot be found or invoked
+   */
+  @Test
+  void testGetHqlNameIgnoresSingleSegmentProperty() throws ReflectiveOperationException {
+    when(field.getProperty()).thenReturn("amount");
+    when(column.getTable()).thenReturn(table);
+    when(table.getDataOriginType()).thenReturn("HQL");
+    when(field.getName()).thenReturn(SPACED_FIELD_NAME);
+
+    assertEquals(CAMEL_CASED_FIELD_NAME, invokeGetHqlName(field));
+  }
+
+  /**
+   * Tests that getPropertyFieldName replaces every dot of a multi-segment path.
+   */
+  @Test
+  void testGetPropertyFieldNameReplacesEveryDot() {
+    assertEquals("paymentDetails$finPayment$paymentDate",
+        FieldBuilder.getPropertyFieldName("paymentDetails.finPayment.paymentDate"));
+    assertEquals(DOTTED_PROPERTY_FIELD_NAME, FieldBuilder.getPropertyFieldName(DOTTED_PROPERTY));
+  }
+
+  /**
+   * Tests that getPropertyFieldName returns null when there is no related-record path.
+   *
+   * @param property the property value under test
+   */
+  @ParameterizedTest
+  @NullAndEmptySource
+  @ValueSource(strings = { "amount" })
+  void testGetPropertyFieldNameReturnsNullWithoutDot(String property) {
+    assertNull(FieldBuilder.getPropertyFieldName(property));
+  }
+
+  /**
+   * Invokes the protected getHqlName instance method through reflection on a FieldBuilder
+   * mock that calls the real methods.
+   *
+   * @param target the field to resolve
+   * @return the resolved HQL name
+   * @throws ReflectiveOperationException if the method cannot be found or invoked
+   */
+  private static String invokeGetHqlName(Field target) throws ReflectiveOperationException {
+    Method method = FieldBuilder.class.getDeclaredMethod(GET_HQL_NAME_METHOD, Field.class);
+    method.setAccessible(true);
+    return (String) method.invoke(mock(FieldBuilder.class, CALLS_REAL_METHODS), target);
+  }
+
+  /**
    * Tests addADListList method to ensure it builds the correct JSONArray
    * from AD List entries associated to a Reference.
    *
@@ -882,6 +965,117 @@ class FieldBuilderTest {
     assertEquals(2, result.length());
     assertTrue(result.getJSONObject(0).getBoolean("active"));
     assertFalse(result.getJSONObject(1).getBoolean("active"));
+  }
+
+  private SelectorField createOutSelectorFieldMock(String property, String suffix) {
+    SelectorField outSelectorField = mock(SelectorField.class);
+    when(outSelectorField.isOutfield()).thenReturn(true);
+    when(outSelectorField.isActive()).thenReturn(true);
+    when(outSelectorField.getProperty()).thenReturn(property);
+    when(outSelectorField.getSuffix()).thenReturn(suffix);
+    when(selector.getOBUISELSelectorFieldList()).thenReturn(List.of(outSelectorField));
+    return outSelectorField;
+  }
+
+  private Tab createTabWithTargetField(SelectorField outSelectorField,
+      String dbColumnName, String fieldName) {
+    Field targetField = mock(Field.class);
+    Column targetColumn = mock(Column.class);
+    when(targetField.getObuiselOutfield()).thenReturn(outSelectorField);
+    when(targetField.getColumn()).thenReturn(targetColumn);
+    when(targetColumn.getDBColumnName()).thenReturn(dbColumnName);
+    when(targetField.getName()).thenReturn(fieldName);
+
+    Tab mockTab = mock(Tab.class);
+    when(mockTab.getADFieldList()).thenReturn(List.of(targetField));
+    return mockTab;
+  }
+
+  private JSONObject executeAddOutFields(SelectorField outSelectorField,
+      Tab mockTab, String property, Field targetField, String hqlName) throws JSONException {
+    JSONObject selectorJson = new JSONObject();
+    FieldBuilder fieldBuilder = mock(FieldBuilder.class, CALLS_REAL_METHODS);
+    if (targetField != null) {
+      doReturn(hqlName).when(fieldBuilder).getHqlName(targetField);
+    }
+    try (MockedStatic<FieldBuilder> mockedStatic = mockStatic(FieldBuilder.class, CALLS_REAL_METHODS)) {
+      mockedStatic.when(() -> FieldBuilder.getPropertyOrDataSourceField(outSelectorField))
+              .thenReturn(property);
+      fieldBuilder.addOutFields(selectorJson, selector, mockTab);
+    }
+    return selectorJson;
+  }
+
+  @Test
+  void testAddOutFieldsWithFieldTypeMapping() throws JSONException {
+    SelectorField outSf = createOutSelectorFieldMock(PAYMENT_TERMS, null);
+    Tab mockTab = createTabWithTargetField(outSf, "C_PaymentTerm_ID", "Payment Terms");
+    Field targetField = mockTab.getADFieldList().get(0);
+
+    JSONObject selectorJson = executeAddOutFields(outSf, mockTab, PAYMENT_TERMS, targetField, PAYMENT_TERMS);
+
+    assertTrue(selectorJson.has(OUT_FIELDS_KEY));
+    JSONObject entry = selectorJson.getJSONArray(OUT_FIELDS_KEY).getJSONObject(0);
+    assertEquals("field", entry.getString("type"));
+    assertEquals(PAYMENT_TERMS, entry.getString(SELECTOR_FIELD_PROPERTY_KEY));
+    assertEquals("C_PaymentTerm_ID", entry.getString(TARGET_COLUMN_NAME_KEY));
+    assertEquals(PAYMENT_TERMS, entry.getString(TARGET_HQL_NAME_KEY));
+  }
+
+  @Test
+  void testAddOutFieldsWithCalloutInputType() throws JSONException {
+    SelectorField outSf = createOutSelectorFieldMock(CURRENCY, "_CURR");
+    Tab mockTab = mock(Tab.class);
+    when(mockTab.getADFieldList()).thenReturn(Collections.emptyList());
+
+    JSONObject selectorJson = executeAddOutFields(outSf, mockTab, CURRENCY, null, null);
+
+    assertTrue(selectorJson.has(OUT_FIELDS_KEY));
+    JSONObject entry = selectorJson.getJSONArray(OUT_FIELDS_KEY).getJSONObject(0);
+    assertEquals("calloutInput", entry.getString("type"));
+    assertEquals(CURRENCY, entry.getString(SELECTOR_FIELD_PROPERTY_KEY));
+    assertEquals("_CURR", entry.getString("suffix"));
+    assertTrue(entry.isNull(TARGET_COLUMN_NAME_KEY));
+    assertTrue(entry.isNull(TARGET_HQL_NAME_KEY));
+  }
+
+  @Test
+  void testAddOutFieldsEmptySelectorFieldsOmitsKey() throws JSONException {
+    when(selector.getOBUISELSelectorFieldList()).thenReturn(Collections.emptyList());
+    Tab mockTab = mock(Tab.class);
+    when(mockTab.getADFieldList()).thenReturn(Collections.emptyList());
+
+    JSONObject selectorJson = new JSONObject();
+    mock(FieldBuilder.class, CALLS_REAL_METHODS).addOutFields(selectorJson, selector, mockTab);
+
+    assertFalse(selectorJson.has(OUT_FIELDS_KEY));
+  }
+
+  @Test
+  void testAddOutFieldsNoMatchNoSuffixSkipped() throws JSONException {
+    SelectorField outSf = createOutSelectorFieldMock("someProperty", null);
+    Tab mockTab = mock(Tab.class);
+    when(mockTab.getADFieldList()).thenReturn(Collections.emptyList());
+
+    JSONObject selectorJson = executeAddOutFields(outSf, mockTab, "someProperty", null, null);
+
+    assertFalse(selectorJson.has(OUT_FIELDS_KEY));
+  }
+
+  @Test
+  void testAddOutFieldsFieldTypeWithSuffix() throws JSONException {
+    SelectorField outSf = createOutSelectorFieldMock(STORAGE_BIN, "_LOC");
+    Tab mockTab = createTabWithTargetField(outSf, "M_Locator_ID", "Storage Bin");
+    Field targetField = mockTab.getADFieldList().get(0);
+
+    JSONObject selectorJson = executeAddOutFields(outSf, mockTab, STORAGE_BIN, targetField, STORAGE_BIN);
+
+    JSONObject entry = selectorJson.getJSONArray(OUT_FIELDS_KEY).getJSONObject(0);
+    assertEquals("field", entry.getString("type"));
+    assertEquals(STORAGE_BIN, entry.getString(SELECTOR_FIELD_PROPERTY_KEY));
+    assertEquals("M_Locator_ID", entry.getString(TARGET_COLUMN_NAME_KEY));
+    assertEquals(STORAGE_BIN, entry.getString(TARGET_HQL_NAME_KEY));
+    assertEquals("_LOC", entry.getString("suffix"));
   }
 
 }

@@ -16,9 +16,12 @@
  */
 package com.etendoerp.metadata.cache;
 
+import static com.etendoerp.metadata.cache.EntityPersistenceEventTestSupport.createDeleteEvent;
+import static com.etendoerp.metadata.cache.EntityPersistenceEventTestSupport.createNewEvent;
+import static com.etendoerp.metadata.cache.EntityPersistenceEventTestSupport.createUpdateEvent;
+import static com.etendoerp.metadata.cache.EntityPersistenceEventTestSupport.setupMocks;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
@@ -30,18 +33,20 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.MockedStatic;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.verification.VerificationMode;
 import org.mockito.quality.Strictness;
 import org.openbravo.base.model.Entity;
 import org.openbravo.base.model.ModelProvider;
-import org.openbravo.base.structure.BaseOBObject;
 import org.openbravo.client.kernel.event.EntityDeleteEvent;
 import org.openbravo.client.kernel.event.EntityNewEvent;
 import org.openbravo.client.kernel.event.EntityUpdateEvent;
 import org.openbravo.dal.core.TriggerHandler;
+import org.openbravo.model.ad.domain.Preference;
 
 import com.etendoerp.metadata.builders.FieldBuilderWithColumn;
 import com.etendoerp.metadata.builders.WindowBuilder;
 import com.etendoerp.metadata.data.TabProcessor;
+import com.etendoerp.metadata.utils.Constants;
 
 /**
  * Unit tests for {@link MetadataCacheInvalidationObserver}.
@@ -53,8 +58,10 @@ class MetadataCacheInvalidationObserverTest {
 
   private static final String[] OBSERVED_ENTITY_NAMES = {
       "ADWindow", "ADTab", "ADField", "ADColumn",
-      "ADWindowAccess", "ADTabAccess", "ADFieldAccess"
+      "ADWindowAccess", "ADTabAccess", "ADFieldAccess",
+      "ADProcessAccess", "OBUIAPP_Process_Access", "ADPreference"
   };
+  private static final int PREFERENCE_ENTITY_INDEX = OBSERVED_ENTITY_NAMES.length - 1;
 
   @Test
   void onNewInvalidatesCachesForValidEvent() {
@@ -65,7 +72,7 @@ class MetadataCacheInvalidationObserverTest {
         MockedStatic<WindowBuilder> windowBuilderMock = mockStatic(WindowBuilder.class);
         MockedStatic<FieldBuilderWithColumn> fieldBuilderMock = mockStatic(FieldBuilderWithColumn.class)
     ) {
-      setupMocks(modelProviderMock, triggerMock);
+      setupMocks(modelProviderMock, triggerMock, OBSERVED_ENTITY_NAMES);
 
       MetadataCacheInvalidationObserver observer = new MetadataCacheInvalidationObserver();
       Entity observedEntity = observer.getObservedEntities()[0];
@@ -89,7 +96,7 @@ class MetadataCacheInvalidationObserverTest {
         MockedStatic<WindowBuilder> windowBuilderMock = mockStatic(WindowBuilder.class);
         MockedStatic<FieldBuilderWithColumn> fieldBuilderMock = mockStatic(FieldBuilderWithColumn.class)
     ) {
-      setupMocks(modelProviderMock, triggerMock);
+      setupMocks(modelProviderMock, triggerMock, OBSERVED_ENTITY_NAMES);
 
       MetadataCacheInvalidationObserver observer = new MetadataCacheInvalidationObserver();
       Entity observedEntity = observer.getObservedEntities()[0];
@@ -110,7 +117,7 @@ class MetadataCacheInvalidationObserverTest {
         MockedStatic<WindowBuilder> windowBuilderMock = mockStatic(WindowBuilder.class);
         MockedStatic<FieldBuilderWithColumn> fieldBuilderMock = mockStatic(FieldBuilderWithColumn.class)
     ) {
-      setupMocks(modelProviderMock, triggerMock);
+      setupMocks(modelProviderMock, triggerMock, OBSERVED_ENTITY_NAMES);
 
       MetadataCacheInvalidationObserver observer = new MetadataCacheInvalidationObserver();
       Entity observedEntity = observer.getObservedEntities()[0];
@@ -131,7 +138,7 @@ class MetadataCacheInvalidationObserverTest {
         MockedStatic<WindowBuilder> windowBuilderMock = mockStatic(WindowBuilder.class);
         MockedStatic<FieldBuilderWithColumn> fieldBuilderMock = mockStatic(FieldBuilderWithColumn.class)
     ) {
-      setupMocks(modelProviderMock, triggerMock);
+      setupMocks(modelProviderMock, triggerMock, OBSERVED_ENTITY_NAMES);
 
       TriggerHandler mockTriggerHandler = TriggerHandler.getInstance();
       when(mockTriggerHandler.isDisabled()).thenReturn(true);
@@ -155,7 +162,7 @@ class MetadataCacheInvalidationObserverTest {
         MockedStatic<WindowBuilder> windowBuilderMock = mockStatic(WindowBuilder.class);
         MockedStatic<FieldBuilderWithColumn> fieldBuilderMock = mockStatic(FieldBuilderWithColumn.class)
     ) {
-      setupMocks(modelProviderMock, triggerMock);
+      setupMocks(modelProviderMock, triggerMock, OBSERVED_ENTITY_NAMES);
 
       Entity unrelatedEntity = mock(Entity.class);
 
@@ -169,12 +176,12 @@ class MetadataCacheInvalidationObserverTest {
   }
 
   @Test
-  void getObservedEntitiesReturnsSevenEntities() {
+  void getObservedEntitiesReturnsAllObservedEntities() {
     try (
         MockedStatic<ModelProvider> modelProviderMock = mockStatic(ModelProvider.class);
         MockedStatic<TriggerHandler> triggerMock = mockStatic(TriggerHandler.class)
     ) {
-      setupMocks(modelProviderMock, triggerMock);
+      setupMocks(modelProviderMock, triggerMock, OBSERVED_ENTITY_NAMES);
 
       MetadataCacheInvalidationObserver observer = new MetadataCacheInvalidationObserver();
       Entity[] entities = observer.getObservedEntities();
@@ -185,48 +192,43 @@ class MetadataCacheInvalidationObserverTest {
   }
 
   /**
-   * Sets up ModelProvider and TriggerHandler mocks.
-   * Returns the first observed entity mock for use in event creation.
+   * Tests that saving the {@code SecuredProcess} preference invalidates the caches, because it
+   * decides whether process buttons are enabled.
    */
-  private Entity setupMocks(MockedStatic<ModelProvider> modelProviderMock,
-      MockedStatic<TriggerHandler> triggerMock) {
-    ModelProvider mockProvider = mock(ModelProvider.class);
-    modelProviderMock.when(ModelProvider::getInstance).thenReturn(mockProvider);
+  @Test
+  void securedProcessPreferenceInvalidatesCaches() {
+    assertPreferenceInvalidation(Constants.SECURED_PROCESS_PREFERENCE, times(1));
+  }
 
-    Entity[] entityMocks = new Entity[OBSERVED_ENTITY_NAMES.length];
-    for (int i = 0; i < OBSERVED_ENTITY_NAMES.length; i++) {
-      entityMocks[i] = mock(Entity.class);
-      when(mockProvider.getEntity(OBSERVED_ENTITY_NAMES[i])).thenReturn(entityMocks[i]);
+  /**
+   * Tests that any other preference (for instance a saved grid configuration) does not invalidate
+   * the caches.
+   */
+  @Test
+  void otherPreferencesDoNotInvalidateCaches() {
+    assertPreferenceInvalidation("ETMETA_GridConfiguration", never());
+  }
+
+  private void assertPreferenceInvalidation(String property, VerificationMode expectedInvalidations) {
+    try (
+        MockedStatic<ModelProvider> modelProviderMock = mockStatic(ModelProvider.class);
+        MockedStatic<TriggerHandler> triggerMock = mockStatic(TriggerHandler.class);
+        MockedStatic<TabProcessor> tabProcessorMock = mockStatic(TabProcessor.class);
+        MockedStatic<WindowBuilder> ignored = mockStatic(WindowBuilder.class);
+        MockedStatic<FieldBuilderWithColumn> ignored2 = mockStatic(FieldBuilderWithColumn.class)
+    ) {
+      setupMocks(modelProviderMock, triggerMock, OBSERVED_ENTITY_NAMES);
+
+      MetadataCacheInvalidationObserver observer = new MetadataCacheInvalidationObserver();
+      Preference preference = mock(Preference.class);
+      when(preference.getEntity()).thenReturn(observer.getObservedEntities()[PREFERENCE_ENTITY_INDEX]);
+      when(preference.getProperty()).thenReturn(property);
+      EntityUpdateEvent event = mock(EntityUpdateEvent.class);
+      when(event.getTargetInstance()).thenReturn(preference);
+
+      observer.onUpdate(event);
+
+      tabProcessorMock.verify(TabProcessor::clearFieldCache, expectedInvalidations);
     }
-
-    TriggerHandler mockTriggerHandler = mock(TriggerHandler.class);
-    triggerMock.when(TriggerHandler::getInstance).thenReturn(mockTriggerHandler);
-    when(mockTriggerHandler.isDisabled()).thenReturn(false);
-
-    return entityMocks[0];
-  }
-
-  private EntityNewEvent createNewEvent(Entity targetEntity) {
-    EntityNewEvent event = mock(EntityNewEvent.class);
-    BaseOBObject targetInstance = mock(BaseOBObject.class);
-    when(event.getTargetInstance()).thenReturn(targetInstance);
-    when(targetInstance.getEntity()).thenReturn(targetEntity);
-    return event;
-  }
-
-  private EntityUpdateEvent createUpdateEvent(Entity targetEntity) {
-    EntityUpdateEvent event = mock(EntityUpdateEvent.class);
-    BaseOBObject targetInstance = mock(BaseOBObject.class);
-    when(event.getTargetInstance()).thenReturn(targetInstance);
-    when(targetInstance.getEntity()).thenReturn(targetEntity);
-    return event;
-  }
-
-  private EntityDeleteEvent createDeleteEvent(Entity targetEntity) {
-    EntityDeleteEvent event = mock(EntityDeleteEvent.class);
-    BaseOBObject targetInstance = mock(BaseOBObject.class);
-    when(event.getTargetInstance()).thenReturn(targetInstance);
-    when(targetInstance.getEntity()).thenReturn(targetEntity);
-    return event;
   }
 }

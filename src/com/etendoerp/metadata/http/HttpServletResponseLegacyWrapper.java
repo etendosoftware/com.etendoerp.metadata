@@ -33,6 +33,10 @@ package com.etendoerp.metadata.http;
   */
  public class HttpServletResponseLegacyWrapper extends jakarta.servlet.http.HttpServletResponseWrapper {
 
+   static final String CONTENT_DISPOSITION_HEADER = "Content-Disposition";
+   private static final String ATTACHMENT_DISPOSITION = "attachment";
+   private static final String HTML_CONTENT_TYPE = "text/html";
+
    // Buffer to capture response content.
    private final ByteArrayOutputStream contentCapture;
    private CapturingServletOutputStream capturingStream;
@@ -41,7 +45,14 @@ package com.etendoerp.metadata.http;
    private boolean writerUsed = false;
    private String redirectLocation = null;
    private boolean redirected = false;
-
+   // Encoding resolved on first read/write and reused for the lifetime of the
+   // wrapper, so encoding changes mid-flight don't corrupt the captured bytes.
+   private String capturedEncoding;
+   // Content-Type and Content-Disposition declared by the included legacy servlet.
+   // The container ignores headers set inside a RequestDispatcher.include(), so they
+   // are recorded here to detect and replay file responses (e.g. bank files).
+   private String capturedContentType;
+   private String capturedContentDisposition;
 
    /**
     * Constructs a new HttpServletResponseLegacyWrapper.
@@ -67,6 +78,7 @@ package com.etendoerp.metadata.http;
        throw new IllegalStateException("getWriter() has already been called for this response");
      }
      if (capturingStream == null) {
+       resolveCapturedEncoding();
        capturingStream = new CapturingServletOutputStream(contentCapture);
      }
      outputStreamUsed = true;
@@ -84,6 +96,98 @@ package com.etendoerp.metadata.http;
    public void sendRedirect(String location) throws IOException {
      this.redirectLocation = location;
      this.redirected = true;
+   }
+
+   // Absorbed: script injection changes the body size, so the real
+   // Content-Length must be recomputed by the container from the final bytes.
+   // The other headers/status/content-type can still pass through to the
+   // underlying response via the base wrapper.
+
+   @Override
+   public void setContentLength(int len) {
+     // no-op
+   }
+
+   @Override
+   public void setContentLengthLong(long len) {
+     // no-op
+   }
+
+   /**
+    * Records the Content-Type declared by the included servlet and delegates to the wrapped response.
+    *
+    * @param type the declared content type
+    */
+   @Override
+   public void setContentType(String type) {
+     capturedContentType = type;
+     super.setContentType(type);
+   }
+
+   /**
+    * Records the Content-Disposition header (case-insensitive) and delegates to the wrapped response.
+    *
+    * @param name  the header name
+    * @param value the header value
+    */
+   @Override
+   public void setHeader(String name, String value) {
+     captureContentDisposition(name, value);
+     super.setHeader(name, value);
+   }
+
+   /**
+    * Records the Content-Disposition header (case-insensitive) and delegates to the wrapped response.
+    *
+    * @param name  the header name
+    * @param value the header value
+    */
+   @Override
+   public void addHeader(String name, String value) {
+     captureContentDisposition(name, value);
+     super.addHeader(name, value);
+   }
+
+   private void captureContentDisposition(String name, String value) {
+     if (CONTENT_DISPOSITION_HEADER.equalsIgnoreCase(name)) {
+       capturedContentDisposition = value;
+     }
+   }
+
+   /**
+    * Returns the Content-Type declared by the included servlet.
+    *
+    * @return the declared content type, or {@code null} when none was set
+    */
+   public String getCapturedContentType() {
+     return capturedContentType;
+   }
+
+   /**
+    * Returns the Content-Disposition header declared by the included servlet.
+    *
+    * @return the declared content disposition, or {@code null} when none was set
+    */
+   public String getCapturedContentDisposition() {
+     return capturedContentDisposition;
+   }
+
+   /**
+    * Tells whether the included servlet answered with a file instead of a page: its
+    * Content-Disposition is an attachment, or it declares a disposition for a non-HTML
+    * content type (e.g. {@code inline; filename=...} with {@code application/txt}).
+    * Responses without a Content-Disposition (pages, AJAX, JSON, XML) are never files.
+    *
+    * @return {@code true} when the captured output must be delivered as a download
+    */
+   public boolean isFileResponse() {
+     if (capturedContentDisposition == null) {
+       return false;
+     }
+     if (capturedContentDisposition.trim().toLowerCase().startsWith(ATTACHMENT_DISPOSITION)) {
+       return true;
+     }
+     return capturedContentType == null || !capturedContentType.toLowerCase().contains(HTML_CONTENT_TYPE);
    }
 
    /**
@@ -117,14 +221,28 @@ package com.etendoerp.metadata.http;
        throw new IllegalStateException("getOutputStream() has already been called for this response");
      }
      if (writer == null) {
-       String encoding = getCharacterEncoding();
-       if (encoding == null) {
-         encoding = StandardCharsets.UTF_8.name();
-       }
-       writer = new PrintWriter(new OutputStreamWriter(contentCapture, encoding));
+       writer = new PrintWriter(new OutputStreamWriter(contentCapture, resolveCapturedEncoding()));
      }
      writerUsed = true;
      return writer;
+   }
+
+   /**
+    * Resolves the character encoding to use for this captured response, lazily
+    * and only once. Subsequent calls return the cached value so writes and
+    * reads always agree, even if the underlying response's encoding changes
+    * mid-flight via {@code setContentType()}/{@code setCharacterEncoding()}
+    * during the {@code RequestDispatcher.include()} chain. Falls back to UTF-8
+    * when the underlying response has no encoding set.
+    *
+    * @return the cached encoding name, never null.
+    */
+   private String resolveCapturedEncoding() {
+     if (capturedEncoding == null) {
+       String encoding = getCharacterEncoding();
+       capturedEncoding = (encoding != null) ? encoding : StandardCharsets.UTF_8.name();
+     }
+     return capturedEncoding;
    }
 
    /**
@@ -153,11 +271,7 @@ package com.etendoerp.metadata.http;
     */
    public String getCapturedOutputAsString() throws UnsupportedEncodingException {
      byte[] bytes = getCapturedOutput();
-     String encoding = getCharacterEncoding();
-     if (encoding == null) {
-       encoding = StandardCharsets.UTF_8.name();
-     }
-     return new String(bytes, encoding);
+     return new String(bytes, resolveCapturedEncoding());
    }
 
    /**
@@ -194,6 +308,9 @@ package com.etendoerp.metadata.http;
      writerUsed = false;
      writer = null;
      capturingStream = null;
+     capturedEncoding = null;
+     capturedContentType = null;
+     capturedContentDisposition = null;
    }
 
    /**

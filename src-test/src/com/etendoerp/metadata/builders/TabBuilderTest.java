@@ -23,7 +23,6 @@ import static org.mockito.Mockito.*;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
-import java.util.function.Consumer;
 
 import org.apache.commons.lang3.StringUtils;
 import org.codehaus.jettison.json.JSONArray;
@@ -40,14 +39,11 @@ import org.openbravo.client.kernel.KernelUtils;
 import org.openbravo.dal.core.OBContext;
 import org.openbravo.model.ad.access.FieldAccess;
 import org.openbravo.model.ad.access.TabAccess;
-import org.openbravo.service.json.DataToJsonConverter;
 import org.openbravo.model.ad.datamodel.Column;
 import org.openbravo.model.ad.datamodel.Table;
 import org.openbravo.model.ad.system.Language;
-import org.openbravo.model.ad.ui.Field;
 import org.openbravo.model.ad.ui.Tab;
 import org.openbravo.dal.security.EntityAccessChecker;
-import org.openbravo.base.model.Entity;
 import com.etendoerp.metadata.data.TabProcessor;
 import com.etendoerp.metadata.exceptions.InternalServerException;
 
@@ -55,19 +51,7 @@ import com.etendoerp.metadata.exceptions.InternalServerException;
  * Unit tests for TabBuilder
  */
 @ExtendWith(MockitoExtension.class)
-class TabBuilderTest {
-
-    // Column IDs and DB names
-    private static final String CREATED_ID = "Created";
-    private static final String CREATED_BY_ID = "CreatedBy";
-    private static final String UPDATED_ID = "Updated";
-    private static final String UPDATED_BY_ID = "UpdatedBy";
-
-    // Column display names
-    private static final String CREATION_DATE_NAME = "Creation Date";
-    private static final String CREATED_BY_NAME = "Created By";
-    private static final String UPDATED_NAME = "Updated";
-    private static final String UPDATED_BY_NAME = "Updated By";
+class TabBuilderTest extends TabBuilderTestBase {
 
     // Field names (HQL property names)
     private static final String CREATION_DATE_FIELD = "creationDate";
@@ -75,9 +59,14 @@ class TabBuilderTest {
     private static final String UPDATED_FIELD = "updated";
     private static final String UPDATED_BY_FIELD = "updatedBy";
 
+    /** Every audit field TabBuilder injects, in injection order. */
+    private static final String[] ALL_AUDIT_FIELDS = { CREATION_DATE_FIELD, CREATED_BY_FIELD, UPDATED_FIELD,
+            UPDATED_BY_FIELD };
+
     // JSON keys
     private static final String FIELDS_KEY = "fields";
     private static final String SHOW_IN_GRID_VIEW_KEY = "showInGridView";
+    private static final String IS_AUDIT_FIELD_KEY = "isAuditField";
     private static final String REFERENCED_ENTITY_KEY = "referencedEntity";
     private static final String GRID_POSITION_KEY = "gridPosition";
     private static final String IS_READ_ONLY_KEY = "isReadOnly";
@@ -90,13 +79,14 @@ class TabBuilderTest {
     private static final String READ_ONLY_KEY = "readOnly";
     private static final String RO_PATTERN = "RO";
     private static final String PARENT_COLUMN_KEY = "parentColumns";
+    private static final String PARENT_PROPERTY_KEY = "parentProperty";
+    private static final String OBUIAPP_CAN_ADD_KEY = "obuiappCanAdd";
+    private static final String FIELD1_KEY = "field1";
 
     // Test data
-    private static final String TEST_TABLE_NAME = "TestTable";
-    private static final String TEST_DESCRIPTION = "Test description";
-    private static final String TEST_HELP = "Test help";
     private static final String AD_USER_ENTITY = "ADUser";
     private static final String CUSTOM_CREATION_DATE_NAME = "Custom Creation Date";
+    private static final String OBUIAPP_CAN_ADD_MISSING = "obuiappCanAdd should be present in JSON";
 
     /**
      * Tests that audit fields are automatically added to the fields JSON
@@ -144,10 +134,13 @@ class TabBuilderTest {
     }
 
     /**
-     * Tests that only creationDate and updated are visible in grid by default
+     * Tests that no injected audit field is visible in the grid by default, mirroring Etendo
+     * Classic, whose OBViewFieldAudit.isShowInitiallyInGrid() unconditionally returns false.
+     *
+     * @throws Exception if the TabBuilder execution or the mock setup fails
      */
     @Test
-    void auditFieldsHaveCorrectDefaultVisibility() throws Exception {
+    void auditFieldsAreHiddenInGridByDefault() throws Exception {
         TestContext ctx = setupTestContext();
 
         Column createdColumn = createMockColumn(CREATED_ID, CREATED_ID, CREATION_DATE_NAME);
@@ -162,14 +155,38 @@ class TabBuilderTest {
             try {
                 JSONObject fields = result.getJSONObject(FIELDS_KEY);
 
-                assertTrue(fields.getJSONObject(CREATION_DATE_FIELD).getBoolean(SHOW_IN_GRID_VIEW_KEY),
-                        "creationDate should be visible in grid");
-                assertTrue(fields.getJSONObject(UPDATED_FIELD).getBoolean(SHOW_IN_GRID_VIEW_KEY),
-                        "updated should be visible in grid");
-                assertFalse(fields.getJSONObject(CREATED_BY_FIELD).getBoolean(SHOW_IN_GRID_VIEW_KEY),
-                        "createdBy should NOT be visible in grid");
-                assertFalse(fields.getJSONObject(UPDATED_BY_FIELD).getBoolean(SHOW_IN_GRID_VIEW_KEY),
-                        "updatedBy should NOT be visible in grid");
+                for (String fieldName : ALL_AUDIT_FIELDS) {
+                    assertFalse(fields.getJSONObject(fieldName).getBoolean(SHOW_IN_GRID_VIEW_KEY),
+                            fieldName + " should NOT be visible in grid");
+                }
+            } catch (JSONException e) {
+                fail(JSON_EXCEPTION + ": " + e.getMessage());
+            }
+        });
+    }
+
+    /**
+     * Tests that hidden audit fields still travel in the payload flagged with isAuditField. That
+     * flag is the contract the frontend column-visibility menu relies on to keep listing them
+     * even though they are no longer shown in the grid by default.
+     *
+     * @throws Exception if the TabBuilder execution or the mock setup fails
+     */
+    @Test
+    void auditFieldsKeepIsAuditFieldFlagWhenHidden() throws Exception {
+        TestContext ctx = setupTestContext();
+        List<Column> columns = createAllAuditColumns();
+        setupBasicMocks(ctx.context, ctx.language, ctx.tab, ctx.table, ctx.kernelUtils, columns);
+
+        executeTabBuilderTest(ctx.context, ctx.kernelUtils, ctx.tab, new JSONObject(), result -> {
+            try {
+                JSONObject fields = result.getJSONObject(FIELDS_KEY);
+
+                for (String fieldName : ALL_AUDIT_FIELDS) {
+                    assertTrue(fields.has(fieldName), fieldName + " should be present in the payload");
+                    assertTrue(fields.getJSONObject(fieldName).getBoolean(IS_AUDIT_FIELD_KEY),
+                            fieldName + " should be flagged as an audit field");
+                }
             } catch (JSONException e) {
                 fail(JSON_EXCEPTION + ": " + e.getMessage());
             }
@@ -178,6 +195,8 @@ class TabBuilderTest {
 
     /**
      * Tests that audit fields are always read-only
+     *
+     * @throws Exception if the TabBuilder execution or the mock setup fails
      */
     @Test
     void auditFieldsAreAlwaysReadOnly() throws Exception {
@@ -189,8 +208,7 @@ class TabBuilderTest {
             try {
                 JSONObject fields = result.getJSONObject(FIELDS_KEY);
 
-                for (String fieldName : new String[] { CREATION_DATE_FIELD, CREATED_BY_FIELD, UPDATED_FIELD,
-                        UPDATED_BY_FIELD }) {
+                for (String fieldName : ALL_AUDIT_FIELDS) {
                     JSONObject field = fields.getJSONObject(fieldName);
                     assertTrue(field.getBoolean(IS_READ_ONLY_KEY), fieldName + " should be read-only");
                     assertFalse(field.getBoolean(IS_EDITABLE_KEY), fieldName + " should not be editable");
@@ -339,6 +357,7 @@ class TabBuilderTest {
     void toJSONSetsReadOnlyPatternWhenTabAccessIsNotEditable() throws Exception {
         TestContext ctx = setupTestContext();
         TabAccess mockTabAccess = mock(TabAccess.class);
+        when(mockTabAccess.isActive()).thenReturn(true);
         when(mockTabAccess.isEditableField()).thenReturn(false);
         when(mockTabAccess.getADFieldAccessList()).thenReturn(List.of());
         setupBasicMocks(ctx.context, ctx.language, ctx.tab, ctx.table, ctx.kernelUtils, List.of());
@@ -363,6 +382,7 @@ class TabBuilderTest {
     void toJSONDoesNotSetReadOnlyPatternWhenEditable() throws Exception {
         TestContext ctx = setupTestContext();
         TabAccess mockTabAccess = mock(TabAccess.class);
+        when(mockTabAccess.isActive()).thenReturn(true);
         when(mockTabAccess.isEditableField()).thenReturn(true);
         when(mockTabAccess.getADFieldAccessList()).thenReturn(List.of());
         setupBasicMocks(ctx.context, ctx.language, ctx.tab, ctx.table, ctx.kernelUtils, List.of());
@@ -396,7 +416,7 @@ class TabBuilderTest {
             try {
                 assertEquals(filterClause, result.getString("filter"));
                 assertEquals(displayLogic, result.getString("displayLogic"));
-                assertEquals(TEST_TABLE_NAME, result.getString("entityName"));
+                assertEquals(TEST_TABLE_NAME, result.getString(ENTITY_NAME_KEY));
             } catch (JSONException e) {
                 fail(JSON_EXCEPTION + ": " + e.getMessage());
             }
@@ -436,7 +456,7 @@ class TabBuilderTest {
         when(ctx.tab.getDisplayLogic()).thenReturn(displayLogic);
 
         try (MockedConstruction<DynamicExpressionParser> mockedParser = mockConstruction(DynamicExpressionParser.class,
-                (mock, context) -> 
+                (mock, context) ->
                     when(mock.getJSExpression()).thenReturn(parsedExpression)
                 )) {
 
@@ -461,11 +481,11 @@ class TabBuilderTest {
         when(ctx.tab.getDisplayLogic()).thenReturn(displayLogic);
 
         try (MockedConstruction<DynamicExpressionParser> mockedParser = mockConstruction(DynamicExpressionParser.class,
-                (mock, context) -> 
+                (mock, context) ->
                     when(mock.getJSExpression()).thenThrow(new RuntimeException("Parse error"))
                 )) {
 
-            executeTabBuilderTest(ctx.context, ctx.kernelUtils, ctx.tab, new JSONObject(), result -> 
+            executeTabBuilderTest(ctx.context, ctx.kernelUtils, ctx.tab, new JSONObject(), result ->
                 assertFalse(result.has("displayLogicExpression"))
             );
         }
@@ -512,11 +532,114 @@ class TabBuilderTest {
                     JSONArray parentColumns = result.getJSONArray(PARENT_COLUMN_KEY);
                     assertEquals(1, parentColumns.length());
                     assertEquals(parentProperty, parentColumns.getString(0));
+                    assertEquals(parentProperty, result.getString(PARENT_PROPERTY_KEY));
                 } catch (JSONException e) {
                     fail(JSON_EXCEPTION + ": " + e.getMessage());
                 }
             });
         }
+    }
+
+    /**
+     * Tests that parentProperty is published as an empty string when the tab has no link column
+     * to its parent, and that parentColumns still falls back to the link-to-parent columns.
+     * <p>
+     * This is the Sii Monitor case: the child table carries an unrelated isLinkToParentColumn,
+     * so the empty parentProperty is the only way a client can tell that no criteria must be
+     * built from it.
+     *
+     * @throws Exception if the mocked builder run fails
+     */
+    @Test
+    void parentPropertyIsEmptyWhenNoLinkColumnToParent() throws Exception {
+        TestContext ctx = setupTestContext();
+        Tab mockParentTab = mock(Tab.class);
+        Column unrelatedLinkColumn = mock(Column.class);
+        String unrelatedColumnName = "businessPartner";
+        when(unrelatedLinkColumn.isLinkToParentColumn()).thenReturn(true);
+
+        setupBasicMocks(ctx.context, ctx.language, ctx.tab, ctx.table, ctx.kernelUtils,
+                List.of(unrelatedLinkColumn));
+        when(ctx.table.getADColumnList()).thenReturn(new ArrayList<>(List.of(unrelatedLinkColumn)));
+        when(ctx.tab.getTabLevel()).thenReturn(1L);
+        when(ctx.kernelUtils.getParentTab(ctx.tab)).thenReturn(mockParentTab);
+
+        try (MockedStatic<ApplicationUtils> mockedAppUtils = mockStatic(ApplicationUtils.class)) {
+            mockedAppUtils.when(() -> ApplicationUtils.getParentProperty(ctx.tab, mockParentTab))
+                    .thenReturn("");
+
+            executeTabBuilderTest(ctx.context, ctx.kernelUtils, ctx.tab, new JSONObject(), false, null,
+                mockedProcessor -> mockedProcessor.when(() -> TabProcessor.getEntityColumnName(any()))
+                        .thenReturn(unrelatedColumnName),
+                result -> {
+                    try {
+                        assertEquals("", result.getString(PARENT_PROPERTY_KEY));
+                        JSONArray parentColumns = result.getJSONArray(PARENT_COLUMN_KEY);
+                        assertEquals(1, parentColumns.length());
+                        assertEquals(unrelatedColumnName, parentColumns.getString(0));
+                    } catch (JSONException e) {
+                        fail(JSON_EXCEPTION + ": " + e.getMessage());
+                    }
+                });
+        }
+    }
+
+    /**
+     * Tests that a null answer from ApplicationUtils is normalized to an empty string.
+     * <p>
+     * The classic helper returns null for a tab whose parent link cannot be determined, and
+     * {@code parentProperty} is a key clients read unconditionally: publishing a JSON null there
+     * would make them fall back to guessing a column, which is the bug the key exists to prevent.
+     *
+     * @throws Exception if the mocked builder run fails
+     */
+    @Test
+    void parentPropertyIsEmptyWhenApplicationUtilsAnswersNull() throws Exception {
+        TestContext ctx = setupTestContext();
+        Tab mockParentTab = mock(Tab.class);
+
+        setupBasicMocks(ctx.context, ctx.language, ctx.tab, ctx.table, ctx.kernelUtils, List.of());
+        when(ctx.tab.getTabLevel()).thenReturn(1L);
+        when(ctx.kernelUtils.getParentTab(ctx.tab)).thenReturn(mockParentTab);
+
+        try (MockedStatic<ApplicationUtils> mockedAppUtils = mockStatic(ApplicationUtils.class)) {
+            mockedAppUtils.when(() -> ApplicationUtils.getParentProperty(ctx.tab, mockParentTab))
+                    .thenReturn(null);
+
+            executeTabBuilderTest(ctx.context, ctx.kernelUtils, ctx.tab, new JSONObject(), result -> {
+                try {
+                    assertEquals("", result.getString(PARENT_PROPERTY_KEY));
+                    assertEquals(0, result.getJSONArray(PARENT_COLUMN_KEY).length());
+                } catch (JSONException e) {
+                    fail(JSON_EXCEPTION + ": " + e.getMessage());
+                }
+            });
+        }
+    }
+
+    /**
+     * Tests that a level-zero tab reports an empty parentProperty even when KernelUtils hands back
+     * a parent tab, without consulting ApplicationUtils at all: a header tab has no parent to link
+     * to, so its own tab level is the authority.
+     *
+     * @throws Exception if the mocked builder run fails
+     */
+    @Test
+    void parentPropertyIsEmptyForLevelZeroEvenWithAParentTab() throws Exception {
+        TestContext ctx = setupTestContext();
+        Tab mockParentTab = mock(Tab.class);
+
+        setupBasicMocks(ctx.context, ctx.language, ctx.tab, ctx.table, ctx.kernelUtils, List.of());
+        when(ctx.kernelUtils.getParentTab(ctx.tab)).thenReturn(mockParentTab);
+
+        executeTabBuilderTest(ctx.context, ctx.kernelUtils, ctx.tab, new JSONObject(), result -> {
+            try {
+                assertEquals("", result.getString(PARENT_PROPERTY_KEY));
+                assertEquals(0, result.getJSONArray(PARENT_COLUMN_KEY).length());
+            } catch (JSONException e) {
+                fail(JSON_EXCEPTION + ": " + e.getMessage());
+            }
+        });
     }
 
     /**
@@ -557,169 +680,139 @@ class TabBuilderTest {
         TestContext ctx = setupTestContext();
         TabAccess mockTabAccess = mock(TabAccess.class);
         FieldAccess mockFieldAccess = mock(FieldAccess.class);
+        when(mockTabAccess.isActive()).thenReturn(true);
         when(mockTabAccess.getADFieldAccessList()).thenReturn(List.of(mockFieldAccess));
 
         setupBasicMocks(ctx.context, ctx.language, ctx.tab, ctx.table, ctx.kernelUtils, List.of());
 
         JSONObject fieldsFromAccess = new JSONObject();
-        fieldsFromAccess.put("field1", new JSONObject());
+        fieldsFromAccess.put(FIELD1_KEY, new JSONObject());
 
         executeTabBuilderTest(ctx.context, ctx.kernelUtils, ctx.tab, fieldsFromAccess, false, mockTabAccess,
                 result -> {
                     try {
-                        assertTrue(result.getJSONObject(FIELDS_KEY).has("field1"));
+                        assertTrue(result.getJSONObject(FIELDS_KEY).has(FIELD1_KEY));
                     } catch (JSONException e) {
                         fail(JSON_EXCEPTION + ": " + e.getMessage());
                     }
                 });
     }
 
-    // Helper methods
+    /**
+     * Tests that the 4-arg constructor uses the pre-loaded field access list instead of lazily
+     * calling {@code tabAccess.getADFieldAccessList()}, as used by {@link WindowBuilder} to
+     * batch-load field access data for a whole window in a single query.
+     */
+    @Test
+    void getFieldsUsesPreloadedFieldAccessListWhenPresent() throws Exception {
+        TestContext ctx = setupTestContext();
+        TabAccess mockTabAccess = mock(TabAccess.class);
+        FieldAccess mockFieldAccess = mock(FieldAccess.class);
+
+        setupBasicMocks(ctx.context, ctx.language, ctx.tab, ctx.table, ctx.kernelUtils, List.of());
+
+        JSONObject fieldsFromAccess = new JSONObject();
+        fieldsFromAccess.put(FIELD1_KEY, new JSONObject());
+
+        executeTabBuilderTestWithPreloadedFieldAccess(ctx.context, ctx.kernelUtils, ctx.tab, fieldsFromAccess,
+                mockTabAccess, List.of(mockFieldAccess),
+                result -> {
+                    try {
+                        assertTrue(result.getJSONObject(FIELDS_KEY).has(FIELD1_KEY));
+                    } catch (JSONException e) {
+                        fail(JSON_EXCEPTION + ": " + e.getMessage());
+                    }
+                });
+    }
 
     /**
-     * Executes a TabBuilder test with common mock setup
+     * Tests that {@code obuiappCanAdd} is emitted as {@code true} when the underlying
+     * {@link Tab#isObuiappCanAdd()} returns {@code Boolean.TRUE}. Mirrors the classic
+     * UI rule in {@code OBViewTab#isAllowAdd()} — the property gates the inline
+     * "Add row" toolbar button in P&E grids rendered inside Process Definition modals.
+     *
+     * @throws Exception when mock setup fails
      */
-    private void executeTabBuilderTest(OBContext mockContext, KernelUtils mockKernelUtils,
-            Tab mockTab, JSONObject tabFields,
-            Consumer<JSONObject> assertions) {
-        executeTabBuilderTest(mockContext, mockKernelUtils, mockTab, tabFields, false, null, null, assertions);
-    }
+    @Test
+    void toJSONEmitsObuiappCanAddTrueWhenIsObuiappCanAddIsTrue() throws Exception {
+        TestContext ctx = setupTestContext();
+        setupBasicMocks(ctx.context, ctx.language, ctx.tab, ctx.table, ctx.kernelUtils, List.of());
+        when(ctx.tab.isObuiappCanAdd()).thenReturn(Boolean.TRUE);
 
-    private void executeTabBuilderTest(OBContext mockContext, KernelUtils mockKernelUtils,
-            Tab mockTab, JSONObject tabFields,
-            boolean isWindowReadOnly, TabAccess tabAccess,
-            Consumer<JSONObject> assertions) {
-        executeTabBuilderTest(mockContext, mockKernelUtils, mockTab, tabFields, isWindowReadOnly, tabAccess, null,
-                assertions);
-    }
-
-    @SuppressWarnings("java:S107")
-    private void executeTabBuilderTest(OBContext mockContext, KernelUtils mockKernelUtils,
-            Tab mockTab, JSONObject tabFields,
-            boolean isWindowReadOnly, TabAccess tabAccess,
-            Consumer<MockedStatic<TabProcessor>> extraMocking,
-            Consumer<JSONObject> assertions) {
-        try (MockedStatic<OBContext> mockedOBContext = mockStatic(OBContext.class);
-                MockedStatic<KernelUtils> mockedKernelUtils = mockStatic(KernelUtils.class);
-                MockedStatic<TabProcessor> mockedTabProcessor = mockStatic(TabProcessor.class);
-                MockedConstruction<DataToJsonConverter> ignored = mockConstruction(DataToJsonConverter.class,
-                        (mock, context) -> {
-                            JSONObject tabJson = new JSONObject();
-                            tabJson.put("entityName", TEST_TABLE_NAME);
-                            when(mock.toJsonObject(any(), any())).thenReturn(tabJson);
-                        })) {
-
-            mockedOBContext.when(OBContext::getOBContext).thenReturn(mockContext);
-            mockedKernelUtils.when(KernelUtils::getInstance).thenReturn(mockKernelUtils);
-
-            // Mock both because getFields() might fall back to tab if access is empty
-            mockedTabProcessor.when(() -> TabProcessor.getTabFields(any(Tab.class))).thenReturn(tabFields);
-            mockedTabProcessor.when(() -> TabProcessor.getTabFields(any(TabAccess.class))).thenReturn(tabFields);
-
-            if (extraMocking != null) {
-                extraMocking.accept(mockedTabProcessor);
+        executeTabBuilderTest(ctx.context, ctx.kernelUtils, ctx.tab, new JSONObject(), result -> {
+            try {
+                assertTrue(result.has(OBUIAPP_CAN_ADD_KEY), OBUIAPP_CAN_ADD_MISSING);
+                assertTrue(result.getBoolean(OBUIAPP_CAN_ADD_KEY),
+                        "obuiappCanAdd should be true when Tab.isObuiappCanAdd() returns TRUE");
+            } catch (JSONException e) {
+                fail(JSON_EXCEPTION + ": " + e.getMessage());
             }
-
-            TabBuilder tabBuilder = new TabBuilder(mockTab, tabAccess, isWindowReadOnly);
-            JSONObject result = tabBuilder.toJSON();
-
-            assertions.accept(result);
-        } catch (Exception e) {
-            String msg = e.getMessage() != null ? e.getMessage() : e.getClass().getName();
-            fail("Unexpected exception: " + msg);
-        }
-    }
-
-    private TestContext setupTestContext() {
-        OBContext mockContext = mock(OBContext.class);
-        return new TestContext(mockContext, mock(Language.class), mock(Tab.class), mock(Table.class),
-                mock(KernelUtils.class));
-    }
-
-    private Column createMockColumn(String id, String dbName, String name) {
-        Column column = mock(Column.class);
-        when(column.getId()).thenReturn(id);
-        when(column.getDBColumnName()).thenReturn(dbName);
-        when(column.getName()).thenReturn(name);
-        when(column.getDescription()).thenReturn(TEST_DESCRIPTION);
-        when(column.getHelpComment()).thenReturn(TEST_HELP);
-        when(column.isMandatory()).thenReturn(true);
-        when(column.getIdentifier()).thenReturn(name);
-        return column;
-    }
-
-    private Column createMockColumnLenient(String id, String dbName, String name) {
-        Column column = mock(Column.class);
-        lenient().when(column.getId()).thenReturn(id);
-        lenient().when(column.getDBColumnName()).thenReturn(dbName);
-        lenient().when(column.getName()).thenReturn(name);
-        lenient().when(column.getDescription()).thenReturn(TEST_DESCRIPTION);
-        lenient().when(column.getHelpComment()).thenReturn(TEST_HELP);
-        lenient().when(column.isMandatory()).thenReturn(true);
-        lenient().when(column.getIdentifier()).thenReturn(name);
-        return column;
-    }
-
-    private List<Column> createAllAuditColumns() {
-        return List.of(
-                createMockColumn(CREATED_ID, CREATED_ID, CREATION_DATE_NAME),
-                createMockColumn(CREATED_BY_ID, CREATED_BY_ID, CREATED_BY_NAME),
-                createMockColumn(UPDATED_ID, UPDATED_ID, UPDATED_NAME),
-                createMockColumn(UPDATED_BY_ID, UPDATED_BY_ID, UPDATED_BY_NAME));
-    }
-
-    private List<Column> createAllAuditColumnsLenient() {
-        return List.of(
-                createMockColumnLenient(CREATED_ID, CREATED_ID, CREATION_DATE_NAME),
-                createMockColumnLenient(CREATED_BY_ID, CREATED_BY_ID, CREATED_BY_NAME),
-                createMockColumnLenient(UPDATED_ID, UPDATED_ID, UPDATED_NAME),
-                createMockColumnLenient(UPDATED_BY_ID, UPDATED_BY_ID, UPDATED_BY_NAME));
-    }
-
-    private void setupBasicMocks(OBContext mockContext, Language mockLanguage, Tab mockTab,
-            Table mockTable, KernelUtils mockKernelUtils, List<Column> columns) {
-        Entity mockEntity = mock(Entity.class);
-        lenient().when(mockTab.getEntity()).thenReturn(mockEntity);
-        lenient().when(mockTab.getIdentifier()).thenReturn("MockTabIdentifier");
-        lenient().when(mockTab.getId()).thenReturn("MockTabId");
-        when(mockContext.getLanguage()).thenReturn(mockLanguage);
-        when(mockTab.getFilterClause()).thenReturn("");
-        when(mockTab.getDisplayLogic()).thenReturn("");
-        when(mockTab.getTable()).thenReturn(mockTable);
-        when(mockTable.getName()).thenReturn(TEST_TABLE_NAME);
-        when(mockTable.getADColumnList()).thenReturn(columns);
-        when(mockTab.getTabLevel()).thenReturn(0L);
-        when(mockKernelUtils.getParentTab(mockTab)).thenReturn(null);
-    }
-
-    private void setupBasicMocksLenient(OBContext mockContext, Language mockLanguage, Tab mockTab,
-            Table mockTable, KernelUtils mockKernelUtils, List<Column> columns) {
-        lenient().when(mockContext.getLanguage()).thenReturn(mockLanguage);
-        lenient().when(mockTab.getFilterClause()).thenReturn("");
-        lenient().when(mockTab.getDisplayLogic()).thenReturn("");
-        lenient().when(mockTab.getTable()).thenReturn(mockTable);
-        lenient().when(mockTable.getName()).thenReturn(TEST_TABLE_NAME);
-        lenient().when(mockTable.getADColumnList()).thenReturn(columns);
-        lenient().when(mockTab.getTabLevel()).thenReturn(0L);
-        lenient().when(mockKernelUtils.getParentTab(mockTab)).thenReturn(null);
+        });
     }
 
     /**
-     * Context holder for test mocks
+     * Tests that the tab JSON carries the Classic default sort property resolved by {@link TabDefaultSort}.
+     *
+     * @throws Exception when mock setup fails
      */
-    private static class TestContext {
-        final OBContext context;
-        final Language language;
-        final Tab tab;
-        final Table table;
-        final KernelUtils kernelUtils;
+    @Test
+    void toJSONEmitsDefaultSortField() throws Exception {
+        TestContext ctx = setupTestContext();
+        setupBasicMocks(ctx.context, ctx.language, ctx.tab, ctx.table, ctx.kernelUtils, List.of());
 
-        TestContext(OBContext context, Language language, Tab tab, Table table, KernelUtils kernelUtils) {
-            this.context = context;
-            this.language = language;
-            this.tab = tab;
-            this.table = table;
-            this.kernelUtils = kernelUtils;
-        }
+        executeTabBuilderTest(ctx.context, ctx.kernelUtils, ctx.tab, new JSONObject(), result -> {
+            try {
+                assertEquals(TEST_DEFAULT_SORT_FIELD, result.getString(TabDefaultSort.DEFAULT_SORT_FIELD));
+            } catch (JSONException e) {
+                fail(JSON_EXCEPTION + ": " + e.getMessage());
+            }
+        });
+    }
+
+    /**
+     * Tests that {@code obuiappCanAdd} is emitted as {@code false} when
+     * {@link Tab#isObuiappCanAdd()} returns {@code Boolean.FALSE}.
+     *
+     * @throws Exception when mock setup fails
+     */
+    @Test
+    void toJSONEmitsObuiappCanAddFalseWhenIsObuiappCanAddIsFalse() throws Exception {
+        TestContext ctx = setupTestContext();
+        setupBasicMocks(ctx.context, ctx.language, ctx.tab, ctx.table, ctx.kernelUtils, List.of());
+        when(ctx.tab.isObuiappCanAdd()).thenReturn(Boolean.FALSE);
+
+        executeTabBuilderTest(ctx.context, ctx.kernelUtils, ctx.tab, new JSONObject(), result -> {
+            try {
+                assertTrue(result.has(OBUIAPP_CAN_ADD_KEY), OBUIAPP_CAN_ADD_MISSING);
+                assertFalse(result.getBoolean(OBUIAPP_CAN_ADD_KEY),
+                        "obuiappCanAdd should be false when Tab.isObuiappCanAdd() returns FALSE");
+            } catch (JSONException e) {
+                fail(JSON_EXCEPTION + ": " + e.getMessage());
+            }
+        });
+    }
+
+    /**
+     * Tests that {@code obuiappCanAdd} is emitted as {@code false} when
+     * {@link Tab#isObuiappCanAdd()} returns {@code null}. We always emit the
+     * property so the client can rely on a strict {@code === true} check.
+     *
+     * @throws Exception when mock setup fails
+     */
+    @Test
+    void toJSONEmitsObuiappCanAddFalseWhenIsObuiappCanAddIsNull() throws Exception {
+        TestContext ctx = setupTestContext();
+        setupBasicMocks(ctx.context, ctx.language, ctx.tab, ctx.table, ctx.kernelUtils, List.of());
+        when(ctx.tab.isObuiappCanAdd()).thenReturn(null);
+
+        executeTabBuilderTest(ctx.context, ctx.kernelUtils, ctx.tab, new JSONObject(), result -> {
+            try {
+                assertTrue(result.has(OBUIAPP_CAN_ADD_KEY), OBUIAPP_CAN_ADD_MISSING);
+                assertFalse(result.getBoolean(OBUIAPP_CAN_ADD_KEY),
+                        "obuiappCanAdd should be false when Tab.isObuiappCanAdd() returns null");
+            } catch (JSONException e) {
+                fail(JSON_EXCEPTION + ": " + e.getMessage());
+            }
+        });
     }
 }

@@ -25,13 +25,8 @@ import jakarta.servlet.http.HttpSession;
 
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
-import org.openbravo.base.model.Entity;
-import org.openbravo.base.model.ModelProvider;
-import org.openbravo.base.model.Property;
-
 import com.etendoerp.metadata.exceptions.InternalServerException;
 import com.etendoerp.metadata.exceptions.NotFoundException;
-import com.etendoerp.metadata.utils.LegacyPaths;
 import com.etendoerp.metadata.utils.LegacyUtils;
 
 import java.io.IOException;
@@ -67,6 +62,19 @@ public final class ServiceFactory {
         EXACT_MATCH_SERVICES.put(EMAIL_SEND_PATH, EmailSendService::new);
         EXACT_MATCH_SERVICES.put(EMAIL_CONFIG_PATH, EmailConfigService::new);
         EXACT_MATCH_SERVICES.put(EMAIL_ATTACHMENTS_PATH, EmailAttachmentService::new);
+        EXACT_MATCH_SERVICES.put(CHANGE_PROFILE_PATH, ChangeProfileService::new);
+        EXACT_MATCH_SERVICES.put(LOGIN_PATH, LoginService::new);
+        EXACT_MATCH_SERVICES.put(LOGIN_DEFAULTS_PATH, LoginDefaultsService::new);
+        EXACT_MATCH_SERVICES.put(LOGIN_GUARD_PATH, LoginGuardService::new);
+        EXACT_MATCH_SERVICES.put(LOGIN_CONFIG_PATH, LoginConfigService::new);
+        EXACT_MATCH_SERVICES.put(LOGIN_SESSION_PATH, LoginSessionService::new);
+        EXACT_MATCH_SERVICES.put(LOGOUT_PATH, LogoutService::new);
+        EXACT_MATCH_SERVICES.put(RECENT_DOCUMENTS_PATH, RecentDocumentsService::new);
+        EXACT_MATCH_SERVICES.put(GRID_CONFIGURATION_PATH, GridConfigurationService::new);
+        EXACT_MATCH_SERVICES.put(RECENT_ITEMS_PATH, RecentItemsService::new);
+        EXACT_MATCH_SERVICES.put(PROCESS_MONITOR_PATH, ProcessMonitorService::new);
+        EXACT_MATCH_SERVICES.put(INSTANCE_PURPOSE_PATH, InstancePurposeService::new);
+        EXACT_MATCH_SERVICES.put(FORM_PERSONALIZATION_PATH, FormPersonalizationService::new);
 
         // Prefix match services (order matters for overlapping prefixes)
         PREFIX_MATCH_SERVICES.put(WINDOW_PATH, WindowService::new);
@@ -77,6 +85,7 @@ public final class ServiceFactory {
         PREFIX_MATCH_SERVICES.put(SAVED_VIEW_PATH, SavedViewService::new);
         PREFIX_MATCH_SERVICES.put(REPORT_AND_PROCESS_PATH, ReportAndProcessService::new);
         PREFIX_MATCH_SERVICES.put(PROCESS_EXECUTION_PATH, ProcessExecutionService::new);
+        PREFIX_MATCH_SERVICES.put(PROCESS_MONITOR_DETAIL_PATH, ProcessMonitorService::new);
         PREFIX_MATCH_SERVICES.put(PROCESS_PATH, ProcessMetadataService::new);
         PREFIX_MATCH_SERVICES.put(DASHBOARD_PATH, DashboardService::new);
         PREFIX_MATCH_SERVICES.put(FAVORITES_PATH, FavoritesService::new);
@@ -101,32 +110,13 @@ public final class ServiceFactory {
     }
 
     private static void handleLegacySession(HttpServletRequest req, String path) {
-        if (!LegacyPaths.USED_BY_LINK.equals(path)) {
-            return;
-        }
-        String windowId = req.getParameter("windowId");
-        String entityName = req.getParameter("entityName");
-        String recordId = req.getParameter("recordId");
-
-        if (windowId == null || entityName == null || recordId == null) {
+        LegacyUtils.UsedByLinkSessionKey key = LegacyUtils.resolveUsedByLinkSessionKey(req, path);
+        if (key == null) {
             return;
         }
 
-        Entity entity = ModelProvider.getInstance().getEntity(entityName);
-        if (entity == null) {
-            log.warn("Entity '{}' not found in ModelProvider, cannot set session for UsedByLink", entityName);
-            return;
-        }
-
-        java.util.List<Property> idProps = entity.getIdProperties();
-        if (idProps == null || idProps.size() != 1) {
-            log.warn("Expected exactly one ID property for entity '{}', got {}", entityName, idProps);
-            return;
-        }
-
-        String columnName = idProps.get(0).getColumnName();
         HttpSession session = req.getSession(true);
-        session.setAttribute(windowId + "|" + columnName, recordId);
+        session.setAttribute(key.windowId() + "|" + key.columnName(), key.recordId());
     }
 
     private static void forwardToPath(HttpServletRequest req, HttpServletResponse res, String path)
@@ -147,6 +137,21 @@ public final class ServiceFactory {
     }
 
     /**
+     * Normalizes the request's path info by stripping the legacy SWS/meta servlet-name
+     * prefixes, so it can be matched against the exact/prefix routing tables.
+     *
+     * @param req the incoming HTTP request
+     * @return the normalized path, or an empty string if the request has no path info
+     */
+    public static String normalizePath(final HttpServletRequest req) {
+        return req.getPathInfo() != null
+                ? req.getPathInfo()
+                    .replace("/com.etendoerp.metadata.meta/", "/")
+                    .replace("/com.etendoerp.metadata.sws/", "/")
+                : "";
+    }
+
+    /**
      * Returns the MetadataService that handles the given request path.
      *
      * @param req the incoming HTTP request
@@ -154,11 +159,7 @@ public final class ServiceFactory {
      * @return the matching service instance
      */
     public static MetadataService getService(final HttpServletRequest req, final HttpServletResponse res) {
-        final String path = req.getPathInfo() != null
-                ? req.getPathInfo()
-                    .replace("/com.etendoerp.metadata.meta/", "/")
-                    .replace("/com.etendoerp.metadata.sws/", "/")
-                : "";
+        final String path = normalizePath(req);
 
         // Check exact matches first
         if (EXACT_MATCH_SERVICES.containsKey(path)) {

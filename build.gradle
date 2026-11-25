@@ -1,5 +1,5 @@
 group = "com.etendoerp"
-version = "1.2.2-SNAPSHOT"
+version = "1.4.1"
 description = "A module that provides APIs for the new Etendo UI"
 ext.artifact = "metadata"
 ext.repository = "https://repo.futit.cloud/repository/maven-snapshots"

@@ -51,16 +51,19 @@ public class DashboardLayoutResolver {
     private static final int IDX_VISIBLE    = 8;
     private static final int IDX_SEQNO      = 9;
     private static final int IDX_PARAMS     = 10;
+    private static final int IDX_COLLAPSED  = 11;
 
     private static final String HQL =
         "select dw.id, dw.widgetClass.id, dw.layer, dw.user.id, " +
         "dw.columnPosition, dw.rowPosition, dw.width, dw.height, dw.visible, " +
-        "dw.sequence, dw.parametersJSON " +
+        "dw.sequence, dw.parametersJSON, dw.collapsed " +
         "from etmeta_Dashboard_Widget dw " +
         "where dw.active = true " +
         "  and (dw.layer = 'SYSTEM' " +
         "       or (dw.layer = 'CLIENT' and dw.client.id = :clientId) " +
         "       or (dw.layer = 'USER'   and dw.user.id   = :userId and dw.role.id = :roleId)) " +
+        "  and ( not exists (from etmeta_Widget_Class_Access a where a.widgetClass = dw.widgetClass and a.active = true) " +
+        "     or exists (from etmeta_Widget_Class_Access a where a.widgetClass = dw.widgetClass and a.active = true and a.role.id = :roleId) ) " +
         "order by dw.layer, dw.sequence";
 
     /**
@@ -120,6 +123,7 @@ public class DashboardLayoutResolver {
                         .put("width",  row[IDX_WIDTH])
                         .put("height", row[IDX_HEIGHT]))
                 .put("seqno", row[IDX_SEQNO])
+                .put("collapsed", Boolean.TRUE.equals(row[IDX_COLLAPSED]))
                 .put("parameters", row[IDX_PARAMS] != null ? new JSONObject((String) row[IDX_PARAMS]) : new JSONObject());
     }
 }

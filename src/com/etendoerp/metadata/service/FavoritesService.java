@@ -17,19 +17,15 @@
 
 package com.etendoerp.metadata.service;
 
+import com.etendoerp.metadata.data.UserFavorite;
 import com.etendoerp.metadata.exceptions.InternalServerException;
 import com.etendoerp.metadata.exceptions.NotFoundException;
 import org.codehaus.jettison.json.JSONArray;
 import org.codehaus.jettison.json.JSONObject;
 import org.hibernate.query.Query;
-import org.openbravo.base.model.Entity;
-import org.openbravo.base.model.ModelProvider;
-import org.openbravo.base.provider.OBProvider;
-import org.openbravo.base.structure.BaseOBObject;
 import org.openbravo.dal.core.OBContext;
 import org.openbravo.dal.service.OBDal;
 import org.openbravo.model.ad.access.Role;
-import org.openbravo.model.ad.access.User;
 import org.openbravo.model.ad.ui.Menu;
 
 import jakarta.servlet.http.HttpServletRequest;
@@ -37,15 +33,29 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.util.List;
 
-/** Handles POST /meta/favorites/toggle. */
+/**
+ * Handles POST /meta/favorites/toggle
+ *
+ * Body: { "menuId": "<AD_Menu_ID>" }
+ * Response: { "action": "added"|"removed", "menuId": "..." }
+ *
+ * If the menu item is not yet in the user's favorites, it is added.
+ * If it already exists, it is removed (toggle).
+ */
 public class FavoritesService extends MetadataService {
 
+    private static final String ACTION = "action";
     private static final String MENU_ID = "menuId";
     private static final String USER_ID = "userId";
     private static final String ROLE_ID = "roleId";
     private static final String TOGGLE_PATH = "/favorites/toggle";
-    private static final String LIST_PATH = "/favorites";
-    private static final String FAVORITE_TABLE = "ETMETA_USER_FAVORITE";
+    private static final String FAVORITES_BASE = "/favorites";
+
+    private static final String LIST_HQL =
+        "select m.name, m.action, m.id, m.window.id " +
+        "from etmeta_User_Favorite f join f.menu m " +
+        "where f.userContact.id = :userId and f.role.id = :roleId and f.active = true " +
+        "order by f.sequenceNo asc";
 
     private static final String EXISTS_HQL =
         "select count(f) from etmeta_User_Favorite f " +
@@ -61,45 +71,48 @@ public class FavoritesService extends MetadataService {
         "select coalesce(max(f.sequenceNo), 0) from etmeta_User_Favorite f " +
         "where f.userContact.id = :userId and f.role.id = :roleId and f.active = true";
 
-    private static final String LIST_HQL =
-        "select m.name, m.action, m.id, m.window.id " +
-        "from etmeta_User_Favorite f join f.menu m " +
-        "where f.userContact.id = :userId and f.role.id = :roleId and f.active = true " +
-        "order by f.sequenceNo asc";
-
+    /**
+     * Creates a new FavoritesService for the given request/response pair.
+     *
+     * @param request  the HTTP request
+     * @param response the HTTP response
+     */
     public FavoritesService(HttpServletRequest request, HttpServletResponse response) {
         super(request, response);
     }
 
     @Override
     public void process() throws IOException {
-        String path = normalizePath(getRequest().getPathInfo());
-        String method = getRequest().getMethod();
-        if (LIST_PATH.equals(path) && "GET".equalsIgnoreCase(method)) {
-            try {
-                OBContext.setAdminMode(true);
-                write(listFavorites());
-                return;
-            } catch (IOException e) {
-                throw e;
-            } catch (Exception e) {
-                throw new InternalServerException(e.getMessage(), e);
-            } finally {
-                OBContext.restorePreviousMode();
-            }
+        String path = getRequest().getPathInfo();
+        if (path == null) {
+            throw new NotFoundException();
         }
-        if (!TOGGLE_PATH.equals(path) || !"POST".equalsIgnoreCase(method)) {
+        String normalizedPath = path
+            .replace("/com.etendoerp.metadata.meta/", "/")
+            .replace("/com.etendoerp.metadata.sws/", "/");
+
+        String method = getRequest().getMethod();
+        boolean isGetFavorites = "GET".equalsIgnoreCase(method) && FAVORITES_BASE.equals(normalizedPath);
+        boolean isPostToggle = "POST".equalsIgnoreCase(method) && normalizedPath.endsWith(TOGGLE_PATH);
+
+        if (!isGetFavorites && !isPostToggle) {
             throw new NotFoundException();
         }
 
         try {
             OBContext.setAdminMode(true);
-            JSONObject body = new JSONObject(readBody());
-            String menuId = body.getString(MENU_ID);
             String userId = OBContext.getOBContext().getUser().getId();
             String roleId = OBContext.getOBContext().getRole().getId();
-            write(toggle(userId, menuId, roleId));
-        } catch (IOException e) {
+
+            if (isGetFavorites) {
+                write(listFavorites(userId, roleId));
+            } else {
+                JSONObject body = new JSONObject(readBody());
+                String menuId = body.getString(MENU_ID);
+                write(toggle(userId, menuId, roleId));
+            }
+
+        } catch (IOException | NotFoundException e) {
             throw e;
         } catch (Exception e) {
             throw new InternalServerException(e.getMessage(), e);
@@ -108,10 +121,9 @@ public class FavoritesService extends MetadataService {
         }
     }
 
-    private JSONObject listFavorites() throws Exception {
-        String userId = OBContext.getOBContext().getUser().getId();
-        String roleId = OBContext.getOBContext().getRole().getId();
-        Query<Object[]> q = OBDal.getInstance().getSession().createQuery(LIST_HQL, Object[].class);
+    private JSONObject listFavorites(String userId, String roleId) throws Exception {
+        Query<Object[]> q = OBDal.getInstance().getSession()
+                .createQuery(LIST_HQL, Object[].class);
         q.setParameter(USER_ID, userId);
         q.setParameter(ROLE_ID, roleId);
         List<Object[]> rows = q.list();
@@ -119,50 +131,54 @@ public class FavoritesService extends MetadataService {
         JSONArray items = new JSONArray();
         for (Object[] row : rows) {
             items.put(new JSONObject()
-                .put("label", row[0])
-                .put("action", row[1])
-                .put(MENU_ID, row[2])
-                .put("windowId", row[3] != null ? row[3] : JSONObject.NULL));
+                    .put("label",    row[0])
+                    .put(ACTION,   row[1])
+                    .put(MENU_ID,    row[2])
+                    .put("windowId", row[3] != null ? row[3] : JSONObject.NULL));
         }
         return new JSONObject().put("items", items);
     }
 
     private JSONObject toggle(String userId, String menuId, String roleId) throws Exception {
-        Query<Long> existsQ = OBDal.getInstance().getSession().createQuery(EXISTS_HQL, Long.class);
+        Query<Long> existsQ = OBDal.getInstance().getSession()
+                .createQuery(EXISTS_HQL, Long.class);
         existsQ.setParameter(USER_ID, userId);
         existsQ.setParameter(MENU_ID, menuId);
         existsQ.setParameter(ROLE_ID, roleId);
         boolean exists = existsQ.uniqueResult() > 0;
 
         if (exists) {
+            // remove via bulk DELETE to avoid Hibernate stale-state issues
             OBDal.getInstance().getSession()
-                .createQuery(DELETE_HQL)
-                .setParameter(USER_ID, userId)
-                .setParameter(MENU_ID, menuId)
-                .setParameter(ROLE_ID, roleId)
-                .executeUpdate();
+                    .createQuery(DELETE_HQL)
+                    .setParameter(USER_ID, userId)
+                    .setParameter(MENU_ID, menuId)
+                    .setParameter(ROLE_ID, roleId)
+                    .executeUpdate();
             OBDal.getInstance().flush();
-            return new JSONObject().put("action", "removed").put(MENU_ID, menuId);
+            return new JSONObject().put(ACTION, "removed").put(MENU_ID, menuId);
         }
 
+        // add
         Menu menu = OBDal.getInstance().get(Menu.class, menuId);
         if (menu == null) {
             throw new NotFoundException();
         }
 
-        Query<Long> seqQ = OBDal.getInstance().getSession().createQuery(MAX_SEQNO_HQL, Long.class);
+        Query<Long> seqQ = OBDal.getInstance().getSession()
+                .createQuery(MAX_SEQNO_HQL, Long.class);
         seqQ.setParameter(USER_ID, userId);
         seqQ.setParameter(ROLE_ID, roleId);
         Long maxSeq = seqQ.uniqueResult();
 
-        BaseOBObject fav = newEntity(FAVORITE_TABLE);
-        fav.set("client", OBContext.getOBContext().getCurrentClient());
-        fav.set("organization", OBContext.getOBContext().getCurrentOrganization());
-        fav.set("userContact", OBDal.getInstance().get(User.class, userId));
-        fav.set("role", OBDal.getInstance().get(Role.class, roleId));
-        fav.set("menu", menu);
-        fav.set("sequenceNo", maxSeq == null ? 10L : maxSeq + 10L);
-
+        UserFavorite fav = (UserFavorite) org.openbravo.base.provider.OBProvider.getInstance().get(UserFavorite.class);
+        fav.setClient(OBContext.getOBContext().getCurrentClient());
+        fav.setOrganization(OBContext.getOBContext().getCurrentOrganization());
+        fav.setUserContact(OBDal.getInstance().get(
+                org.openbravo.model.ad.access.User.class, userId));
+        fav.setRole(OBDal.getInstance().get(Role.class, roleId));
+        fav.setMenu(menu);
+        fav.setSequenceNo(maxSeq == null ? 10L : maxSeq + 10L);
         try {
             OBDal.getInstance().save(fav);
             OBDal.getInstance().flush();
@@ -171,25 +187,7 @@ public class FavoritesService extends MetadataService {
             throw e;
         }
 
-        return new JSONObject().put("action", "added").put(MENU_ID, menuId);
-    }
-
-    @SuppressWarnings("unchecked")
-    private BaseOBObject newEntity(String tableName) {
-        Entity entity = ModelProvider.getInstance().getEntityByTableName(tableName);
-        if (entity == null) {
-            throw new InternalServerException("Entity not found for table: " + tableName);
-        }
-        return (BaseOBObject) OBProvider.getInstance().get((Class<BaseOBObject>) entity.getMappingClass());
-    }
-
-    private String normalizePath(String path) {
-        if (path == null) {
-            return "";
-        }
-        return path
-            .replace("/com.etendoerp.metadata.meta", "")
-            .replace("/com.etendoerp.metadata.sws", "");
+        return new JSONObject().put(ACTION, "added").put(MENU_ID, menuId);
     }
 
     private String readBody() throws IOException {
