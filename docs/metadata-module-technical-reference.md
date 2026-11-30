@@ -330,6 +330,10 @@ This module defines three AD windows:
 - CRUD for saved views (filter/sort/column configurations per tab)
 - Stored in `ETMETA_SAVEDVIEW`
 - Supports default view per user
+- `GET ?tab=<id>&isdefault=true` resolves the effective default view of one tab (USER > ROLE > ORGANIZATION >
+  CLIENT > SYSTEM); `GET ?window=<id>&isdefault=true` returns the effective default of every tab of a window in
+  one query (same visibility and precedence), as the classic window settings return the personalization of all
+  the tabs at once. The new UI requests it when a window opens, so each grid loads once, already with its view
 - `GRIDCONFIGURATION` is an opaque JSON string for the server; the new UI also stores column widths, pinning and the window layout in it (see the client docs, `docs/features/saved-views/README.md`)
 
 ### Login Defaults (`LoginDefaultsService` / `LoginDefaultsResolver`)
@@ -365,6 +369,27 @@ The Classic login protections, applied to the New UI login (`/sws/login` only ch
 - `POST /logout` closes the session named by an optional `{ sessionId }` body.
 
 See the client's `docs/features/login-logout/README.md`.
+
+### Authentication Answers (`BaseWebService` / `BearerTokenGuardFilter`)
+
+The New UI closes its session only on a `401`, so an unusable token must answer `401` on every service
+it calls, and a missing permission must not:
+
+- `/sws/*` requests are authenticated by the Secure Web Services servlet, which already answers `401`
+  for a missing, malformed, badly signed or expired token.
+- `BaseWebService.dispatch` writes a JSON `401` itself for a revoked token (`TOKEN_REVOKED_ERROR`) and for
+  an expired password (`PASSWORD_EXPIRED_ERROR`). Throwing instead would reach the Secure Web Services
+  servlet's `catch (Throwable)` and become a `500`.
+- `BearerTokenGuardFilter` (`@WebFilter` on `/attachments/*`, `/notes/*`,
+  `/org.openbravo.service.datasource/*`, `/org.openbravo.client.kernel/*` and `/utility/*`, the last one for the
+  image servlets and `ReferencedLink`) answers a JSON `401` when a
+  request carries a Bearer token that the token decoder rejects (`INVALID_TOKEN_ERROR`) or that was
+  revoked. Without it, the Classic authentication manager turns a bad token into a `500` or an empty
+  `200`. Requests without a Bearer header (Classic itself) are never checked.
+- A role without access to a window, or not allowed to manage a shared saved view, gets
+  `ForbiddenException` (`403`), not `401`.
+
+See the client's `docs/features/session-error-handling/README.md`.
 
 ### Grid Configuration (`GridConfigurationService`)
 - Durable, per-user grid column configuration of the new UI (visibility, order, width, pinning), the equivalent of classic `OBUIAPP_GridConfiguration`
