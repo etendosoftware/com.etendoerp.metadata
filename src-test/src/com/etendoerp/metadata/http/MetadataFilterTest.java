@@ -17,7 +17,9 @@ import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.lang.reflect.Method;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -363,6 +365,13 @@ public class MetadataFilterTest extends WeldBaseTest {
   private static final String NORMALIZE_SSO_REQUEST = "normalizeSSORequest";
   private static final String SSO_CONFIG_PATH = "/sso/config";
   private static final String SSO_CALLBACK_PATH = "/sso/callback";
+
+  private Method getPrivateMethod(String name,
+      Class<?>... paramTypes) throws ReflectiveOperationException {
+    Method method = MetadataFilter.class.getDeclaredMethod(name, paramTypes);
+    method.setAccessible(true);
+    return method;
+  }
 
   @Test
   public void testIsSSOPathWithDirectPath() throws Exception {
