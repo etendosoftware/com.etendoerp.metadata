@@ -90,6 +90,7 @@ class TabProcessorTest {
 
   private static final String ERROR_PROCESSING_TAB_FIELDS_VIA_JDBC = "Error processing tab fields via JDBC";
   private static final String FIELD_ACCESS_ID = "fieldAccessId";
+  private static final String TAB_FIELD_VALUE = "tabField";
   private static final String FIELD_ID_KEY = "fieldId";
   private static final String TEST_FIELD_NAME = "testFieldName";
 
@@ -661,7 +662,7 @@ class TabProcessorTest {
     when(mockTab.getADFieldList()).thenReturn(List.of(mockField));
 
     JSONObject expectedJSON = new JSONObject();
-    expectedJSON.put(FIELD_ID_KEY, "tabField");
+    expectedJSON.put(FIELD_ID_KEY, TAB_FIELD_VALUE);
 
     try (MockedConstruction<FieldBuilderWithColumn> mockedConstruction = mockConstruction(
         FieldBuilderWithColumn.class,
@@ -898,7 +899,7 @@ class TabProcessorTest {
     when(mockTab.getUpdated()).thenReturn(TEST_DATE);
     when(mockTab.getADFieldList()).thenReturn(List.of(mockField));
     JSONObject expectedJSON = new JSONObject();
-    expectedJSON.put(FIELD_ID_KEY, "tabField");
+    expectedJSON.put(FIELD_ID_KEY, TAB_FIELD_VALUE);
 
     try (MockedConstruction<FieldBuilderWithColumn> ignored = mockConstruction(FieldBuilderWithColumn.class,
         (mock, context) -> when(mock.toJSON()).thenReturn(expectedJSON))) {
@@ -924,7 +925,7 @@ class TabProcessorTest {
     when(mockTab.getUpdated()).thenReturn(TEST_DATE);
     when(mockTab.getADFieldList()).thenReturn(List.of(mockField));
     JSONObject expectedJSON = new JSONObject();
-    expectedJSON.put(FIELD_ID_KEY, "tabField");
+    expectedJSON.put(FIELD_ID_KEY, TAB_FIELD_VALUE);
 
     try (MockedConstruction<FieldBuilderWithColumn> builders = mockConstruction(FieldBuilderWithColumn.class,
         (mock, context) -> when(mock.toJSON()).thenReturn(expectedJSON))) {
@@ -967,7 +968,7 @@ class TabProcessorTest {
     when(mockTab.getADFieldList()).thenReturn(List.of(mockField));
     when(mockField.getDisplayLogicEvaluatedInTheServer()).thenReturn(null);
     JSONObject expectedJSON = new JSONObject();
-    expectedJSON.put(FIELD_ID_KEY, "tabField");
+    expectedJSON.put(FIELD_ID_KEY, TAB_FIELD_VALUE);
 
     try (MockedConstruction<FieldBuilderWithColumn> builders = mockConstruction(FieldBuilderWithColumn.class,
         (mock, context) -> when(mock.toJSON()).thenReturn(expectedJSON))) {
