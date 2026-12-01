@@ -20,6 +20,7 @@ package com.etendoerp.metadata.data;
 import static com.etendoerp.metadata.utils.Utils.evaluateDisplayLogicAtServerLevel;
 import static org.openbravo.client.application.process.BaseProcessActionHandler.hasAccess;
 
+import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -29,6 +30,7 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentMap;
 import java.util.function.Function;
 import java.util.function.Predicate;
+import java.util.stream.Collectors;
 
 import com.etendoerp.metadata.builders.FieldBuilder;
 import com.etendoerp.metadata.builders.FieldBuilderWithoutColumn;
@@ -231,7 +233,8 @@ public class TabProcessor {
     // called on a cache hit because getFields() returns before invoking the fieldMapper lambda.
     @SuppressWarnings("unchecked")
     Set<String>[] holder = new Set[]{null};
-    return getFields(tab.getId(), tab.getUpdated().toString(), fields, TabProcessor::isFieldAccessible,
+    return getFields(tab.getId() + getServerDisplayLogicKey(fields), tab.getUpdated().toString(), fields,
+        TabProcessor::isFieldAccessible,
         Field::getColumn, Field::getEtmetaCustomjs, Field::getClientclass, Field::getName,
         Field::setName, (field, withCol) -> {
           if (holder[0] == null) holder[0] = loadAccessibleWindowIds();
@@ -263,7 +266,9 @@ public class TabProcessor {
     Map<String, Tab> tabCache = new HashMap<>();
     @SuppressWarnings("unchecked")
     Set<String>[] holder = new Set[]{null};
-    return getFields(tabAccess.getId(), tabAccess.getUpdated().toString(), fieldAccessList,
+    List<Field> fields = fieldAccessList.stream().map(FieldAccess::getField).collect(Collectors.toList());
+    return getFields(tabAccess.getId() + getServerDisplayLogicKey(fields), tabAccess.getUpdated().toString(),
+        fieldAccessList,
         TabProcessor::isFieldAccessAccessible, fieldAccess -> fieldAccess.getField().getColumn(),
         fieldAccess -> fieldAccess.getField().getEtmetaCustomjs(),
         fieldAccess -> fieldAccess.getField().getClientclass(),
@@ -429,6 +434,37 @@ public class TabProcessor {
     if (process == null) return true;
 
     return hasAccess(process, Map.of("windowId", windowId));
+  }
+
+  /**
+   * Identifies which fields the display logic evaluated in the server hides right now. It is part of the key of the
+   * field cache: that logic reads preferences (e.g. {@code @UomManagement@}), so the same tab gives another set of
+   * fields once a preference changes. Without it the first answer stayed cached until the server restarted and
+   * fields such as Operative Quantity and Alternative UOM never appeared after enabling UOM management, which
+   * Classic shows at the next login. The key is empty when no field is hidden, so tabs without that logic keep
+   * their key.
+   *
+   * @param fields the fields of the tab
+   * @return an empty string, or the ids of the fields the server logic hides, prefixed with {@code !}
+   */
+  private static String getServerDisplayLogicKey(Collection<Field> fields) {
+    StringBuilder hidden = new StringBuilder();
+    for (Field field : fields) {
+      if (isHiddenByServerDisplayLogic(field)) {
+        hidden.append(field.getId());
+      }
+    }
+    return hidden.length() == 0 ? "" : "!" + hidden;
+  }
+
+  private static boolean isHiddenByServerDisplayLogic(Field field) {
+    try {
+      return field.getDisplayLogicEvaluatedInTheServer() != null && !evaluateDisplayLogicAtServerLevel(field);
+    } catch (Exception e) {
+      // A logic that cannot be evaluated adds nothing to the key; building the fields skips that field and logs it
+      logger.warn("Could not evaluate the display logic in the server of field {}: {}", field, e.getMessage());
+      return false;
+    }
   }
 
   private static String getContext() {
