@@ -461,7 +461,7 @@ public class TabProcessor {
     try {
       return field.getDisplayLogicEvaluatedInTheServer() != null && !evaluateDisplayLogicAtServerLevel(field);
     } catch (Exception e) {
-      // The field is kept, as when the logic cannot be evaluated while the fields are built
+      // A logic that cannot be evaluated adds nothing to the key; building the fields skips that field and logs it
       logger.warn("Could not evaluate the display logic in the server of field {}: {}", field, e.getMessage());
       return false;
     }

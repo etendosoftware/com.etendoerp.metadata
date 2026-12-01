@@ -874,4 +874,128 @@ class TabProcessorTest {
       assertTrue(result.has(TEST_PROPERTY_NAME));
     }
   }
+
+  private static final String SERVER_DISPLAY_LOGIC = "@UomManagement@='Y'";
+
+  /**
+   * Makes the display logic evaluated in the server of {@code mockField} answer {@code visible}, as it does when
+   * the preference it reads is enabled (true) or not (false).
+   */
+  private void serverDisplayLogicShows(boolean visible) {
+    when(mockField.getId()).thenReturn(FIELD_ID_KEY);
+    when(mockField.getDisplayLogicEvaluatedInTheServer()).thenReturn(SERVER_DISPLAY_LOGIC);
+    staticUtils.when(() -> Utils.evaluateDisplayLogicAtServerLevel(any(Field.class))).thenReturn(visible);
+  }
+
+  /**
+   * A preference read by the display logic evaluated in the server changes while the server runs: the fields of the
+   * tab must be built again, not taken from the cache of the previous answer (ETC-63: Operative Quantity and
+   * Alternative UOM never appeared after enabling UOM management).
+   */
+  @Test
+  void testGetTabFieldsBuildsTheFieldsAgainWhenTheServerDisplayLogicChanges() throws JSONException {
+    when(mockTab.getId()).thenReturn(TEST_TAB_ID);
+    when(mockTab.getUpdated()).thenReturn(TEST_DATE);
+    when(mockTab.getADFieldList()).thenReturn(List.of(mockField));
+    JSONObject expectedJSON = new JSONObject();
+    expectedJSON.put(FIELD_ID_KEY, "tabField");
+
+    try (MockedConstruction<FieldBuilderWithColumn> ignored = mockConstruction(FieldBuilderWithColumn.class,
+        (mock, context) -> when(mock.toJSON()).thenReturn(expectedJSON))) {
+      serverDisplayLogicShows(false);
+      assertEquals(0, TabProcessor.getTabFields(mockTab).length());
+
+      serverDisplayLogicShows(true);
+      JSONObject enabled = TabProcessor.getTabFields(mockTab);
+      assertTrue(enabled.has(TEST_PROPERTY_NAME));
+
+      serverDisplayLogicShows(false);
+      assertEquals(0, TabProcessor.getTabFields(mockTab).length(), "the fields hidden again must not come from the cache");
+    }
+  }
+
+  /**
+   * While the display logic evaluated in the server gives the same answer the cache is used: the key only changes
+   * when a field is shown or hidden differently.
+   */
+  @Test
+  void testGetTabFieldsReusesTheCacheWhileTheServerDisplayLogicKeepsItsAnswer() throws JSONException {
+    when(mockTab.getId()).thenReturn(TEST_TAB_ID);
+    when(mockTab.getUpdated()).thenReturn(TEST_DATE);
+    when(mockTab.getADFieldList()).thenReturn(List.of(mockField));
+    JSONObject expectedJSON = new JSONObject();
+    expectedJSON.put(FIELD_ID_KEY, "tabField");
+
+    try (MockedConstruction<FieldBuilderWithColumn> builders = mockConstruction(FieldBuilderWithColumn.class,
+        (mock, context) -> when(mock.toJSON()).thenReturn(expectedJSON))) {
+      serverDisplayLogicShows(true);
+      TabProcessor.getTabFields(mockTab);
+      TabProcessor.getTabFields(mockTab);
+
+      assertEquals(1, builders.constructed().size());
+    }
+  }
+
+  /**
+   * The same for the fields of a tab access (the role path): a change of the preference gives another set of fields.
+   */
+  @Test
+  void testGetTabFieldsWithTabAccessBuildsTheFieldsAgainWhenTheServerDisplayLogicChanges() throws JSONException {
+    TabAccess mockTabAccess = mock(TabAccess.class);
+    when(mockTabAccess.getId()).thenReturn(TEST_TAB_ID);
+    when(mockTabAccess.getUpdated()).thenReturn(TEST_DATE);
+    JSONObject expectedJSON = new JSONObject();
+    expectedJSON.put(FIELD_ACCESS_ID, "tabAccessField");
+
+    try (MockedConstruction<FieldBuilderWithColumn> ignored = mockConstruction(FieldBuilderWithColumn.class,
+        (mock, context) -> when(mock.toJSON()).thenReturn(expectedJSON))) {
+      serverDisplayLogicShows(false);
+      assertEquals(0, TabProcessor.getTabFields(mockTabAccess, List.of(mockFieldAccess)).length());
+
+      serverDisplayLogicShows(true);
+      assertTrue(TabProcessor.getTabFields(mockTabAccess, List.of(mockFieldAccess)).has(TEST_PROPERTY_NAME));
+    }
+  }
+
+  /**
+   * A field without display logic evaluated in the server adds nothing to the key, whatever the evaluation says.
+   */
+  @Test
+  void testGetTabFieldsKeepsItsKeyForAFieldWithoutServerDisplayLogic() throws JSONException {
+    when(mockTab.getId()).thenReturn(TEST_TAB_ID);
+    when(mockTab.getUpdated()).thenReturn(TEST_DATE);
+    when(mockTab.getADFieldList()).thenReturn(List.of(mockField));
+    when(mockField.getDisplayLogicEvaluatedInTheServer()).thenReturn(null);
+    JSONObject expectedJSON = new JSONObject();
+    expectedJSON.put(FIELD_ID_KEY, "tabField");
+
+    try (MockedConstruction<FieldBuilderWithColumn> builders = mockConstruction(FieldBuilderWithColumn.class,
+        (mock, context) -> when(mock.toJSON()).thenReturn(expectedJSON))) {
+      TabProcessor.getTabFields(mockTab);
+      TabProcessor.getTabFields(mockTab);
+
+      assertEquals(1, builders.constructed().size());
+      staticUtils.verify(() -> Utils.evaluateDisplayLogicAtServerLevel(any(Field.class)), org.mockito.Mockito.times(1));
+    }
+  }
+
+  /**
+   * A display logic that cannot be evaluated does not break the request: the field adds nothing to the key and the
+   * fields of the tab are built without it.
+   */
+  @Test
+  void testGetTabFieldsDoesNotFailWhenTheServerDisplayLogicCannotBeEvaluated() {
+    when(mockTab.getId()).thenReturn(TEST_TAB_ID);
+    when(mockTab.getUpdated()).thenReturn(TEST_DATE);
+    when(mockTab.getADFieldList()).thenReturn(List.of(mockField));
+    when(mockField.getId()).thenReturn(FIELD_ID_KEY);
+    when(mockField.getDisplayLogicEvaluatedInTheServer()).thenReturn(SERVER_DISPLAY_LOGIC);
+    staticUtils.when(() -> Utils.evaluateDisplayLogicAtServerLevel(any(Field.class)))
+        .thenThrow(new IllegalStateException(TEST_EXCEPTION));
+
+    JSONObject result = TabProcessor.getTabFields(mockTab);
+
+    assertNotNull(result);
+    assertEquals(0, result.length());
+  }
 }
