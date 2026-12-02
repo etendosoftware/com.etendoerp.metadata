@@ -89,6 +89,7 @@ class ProcessMonitorServiceTest extends AbstractMockedContextTest {
     private static final String EXECUTIONS = "executions";
     private static final String PROCESS_ID = "processId";
     private static final String PROCESS_NAME = "processName";
+    private static final String ALERT_CHECK_PROCESS = "Alert Check Process";
     private static final String BOOM = "java.lang.IllegalStateException: boom";
 
     @Mock private Role role;
@@ -175,7 +176,7 @@ class ProcessMonitorServiceTest extends AbstractMockedContextTest {
             assertTrue(executions.getJSONObject(0).getBoolean("finished"));
             assertEquals("RUNNING", executions.getJSONObject(1).getString(STATUS));
             assertFalse(executions.getJSONObject(1).getBoolean("finished"));
-            assertEquals("Alert Check Process", executions.getJSONObject(0).getString(PROCESS_NAME));
+            assertEquals(ALERT_CHECK_PROCESS, executions.getJSONObject(0).getString(PROCESS_NAME));
             assertEquals(UPDATED + 5, body.getLong("cursor"));
             assertFalse(body.getBoolean("hasMore"));
         });
@@ -395,7 +396,7 @@ class ProcessMonitorServiceTest extends AbstractMockedContextTest {
             });
             ProcessRun restricted = run("A", "SUC", UPDATED);
             Process process = restricted.getProcessRequest().getProcess();
-            when(process.getName()).thenAnswer(invocation -> readableOnlyInAdminMode(adminMode, "Alert Check Process"));
+            when(process.getName()).thenAnswer(invocation -> readableOnlyInAdminMode(adminMode, ALERT_CHECK_PROCESS));
             when(process.isBackground()).thenAnswer(invocation -> readableOnlyInAdminMode(adminMode, Boolean.TRUE));
             stubCriteria(WindowAccess.class, List.of(mock(WindowAccess.class)));
             stubCriteria(ProcessRun.class, List.of(restricted));
@@ -403,7 +404,7 @@ class ProcessMonitorServiceTest extends AbstractMockedContextTest {
             new ProcessMonitorService(request, response).process();
 
             JSONObject execution = new JSONObject(responseCapture.toString()).getJSONArray(EXECUTIONS).getJSONObject(0);
-            assertEquals("Alert Check Process", execution.getString(PROCESS_NAME));
+            assertEquals(ALERT_CHECK_PROCESS, execution.getString(PROCESS_NAME));
             assertTrue(execution.getBoolean(BACKGROUND));
             assertEquals("P1", execution.getString(PROCESS_ID));
             assertFalse(adminMode.get(), "the admin mode was left on");
@@ -511,7 +512,7 @@ class ProcessMonitorServiceTest extends AbstractMockedContextTest {
         ProcessRequest req = mock(ProcessRequest.class);
         Process process = mock(Process.class);
         when(process.getId()).thenReturn("P1");
-        when(process.getName()).thenReturn("Alert Check Process");
+        when(process.getName()).thenReturn(ALERT_CHECK_PROCESS);
         when(process.isBackground()).thenReturn(true);
         when(req.getId()).thenReturn("REQ1");
         when(req.getProcess()).thenReturn(process);
