@@ -22,6 +22,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.lenient;
@@ -37,6 +38,7 @@ import java.util.Collections;
 import java.util.Date;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import org.codehaus.jettison.json.JSONArray;
 import org.codehaus.jettison.json.JSONObject;
@@ -368,6 +370,84 @@ class ProcessMonitorServiceTest extends AbstractMockedContextTest {
             assertThrows(UnprocessableContentException.class,
                     () -> new ProcessMonitorService(request, response).process());
         });
+    }
+
+    /**
+     * A role that can open the Process Monitor window can read an AD_Process only through its id and identifier: its
+     * name and background flag are refused to it. The monitor must still show them (ETC-59), reading the process in
+     * admin mode, and must leave that mode afterwards.
+     */
+    @Test
+    void showsTheProcessToARoleThatCanOnlyReadItsIdentifier() throws Exception {
+        when(request.getPathInfo()).thenReturn(PATH);
+        runWithMockedContext(() -> {
+            AtomicBoolean adminMode = new AtomicBoolean(false);
+            contextStatic.when(() -> org.openbravo.dal.core.OBContext.setAdminMode(anyBoolean()))
+                    .thenAnswer(invocation -> {
+                        adminMode.set(true);
+                        return null;
+                    });
+            contextStatic.when(org.openbravo.dal.core.OBContext::restorePreviousMode).thenAnswer(invocation -> {
+                adminMode.set(false);
+                return null;
+            });
+            ProcessRun restricted = run("A", "SUC", UPDATED);
+            Process process = restricted.getProcessRequest().getProcess();
+            when(process.getName()).thenAnswer(invocation -> readableOnlyInAdminMode(adminMode, "Alert Check Process"));
+            when(process.isBackground()).thenAnswer(invocation -> readableOnlyInAdminMode(adminMode, Boolean.TRUE));
+            stubCriteria(WindowAccess.class, List.of(mock(WindowAccess.class)));
+            stubCriteria(ProcessRun.class, List.of(restricted));
+
+            new ProcessMonitorService(request, response).process();
+
+            JSONObject execution = new JSONObject(responseCapture.toString()).getJSONArray(EXECUTIONS).getJSONObject(0);
+            assertEquals("Alert Check Process", execution.getString("processName"));
+            assertTrue(execution.getBoolean(BACKGROUND));
+            assertEquals("P1", execution.getString("processId"));
+            assertFalse(adminMode.get(), "the admin mode was left on");
+        });
+    }
+
+    @Test
+    void leavesTheAdminModeWhenTheProcessCannotBeRead() throws Exception {
+        when(request.getPathInfo()).thenReturn(PATH);
+        runWithMockedContext(() -> {
+            ProcessRun broken = run("A", "SUC", UPDATED);
+            when(broken.getProcessRequest().getProcess().getName()).thenThrow(new IllegalStateException("boom"));
+            stubCriteria(WindowAccess.class, List.of(mock(WindowAccess.class)));
+            stubCriteria(ProcessRun.class, List.of(broken));
+
+            assertThrows(com.etendoerp.metadata.exceptions.InternalServerException.class,
+                    () -> new ProcessMonitorService(request, response).process());
+
+            // The window access check and the read of the process each set the admin mode and each leave it
+            contextStatic.verify(() -> org.openbravo.dal.core.OBContext.setAdminMode(anyBoolean()), times(2));
+            contextStatic.verify(org.openbravo.dal.core.OBContext::restorePreviousMode, times(2));
+        });
+    }
+
+    @Test
+    void anExecutionWithoutProcessIsNotABackgroundProcess() throws Exception {
+        when(request.getPathInfo()).thenReturn(PATH);
+        runWithMockedContext(() -> {
+            ProcessRun orphan = run("A", "SUC", UPDATED);
+            when(orphan.getProcessRequest().getProcess()).thenReturn(null);
+            stubCriteria(WindowAccess.class, List.of(mock(WindowAccess.class)));
+            stubCriteria(ProcessRun.class, List.of(orphan));
+
+            new ProcessMonitorService(request, response).process();
+
+            JSONObject execution = new JSONObject(responseCapture.toString()).getJSONArray(EXECUTIONS).getJSONObject(0);
+            assertTrue(execution.isNull("processName"));
+            assertFalse(execution.getBoolean(BACKGROUND));
+        });
+    }
+
+    private static <T> T readableOnlyInAdminMode(AtomicBoolean adminMode, T value) {
+        if (!adminMode.get()) {
+            throw new OBSecurityException("Entity ADProcess is not directly readable");
+        }
+        return value;
     }
 
     @Test

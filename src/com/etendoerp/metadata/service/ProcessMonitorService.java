@@ -322,7 +322,7 @@ public class ProcessMonitorService extends MetadataService {
     static JSONObject toSummary(ProcessRun run, long now) throws JSONException {
         MonitorStatus status = MonitorStatus.fromCode(run.getStatus());
         ProcessRequest request = run.getProcessRequest();
-        Process process = request != null ? request.getProcess() : null;
+        ProcessData process = readProcess(request != null ? request.getProcess() : null);
         long end = run.getEndTime() != null ? run.getEndTime().getTime() : now;
         Object durationMs = nullable(
                 run.getStartTime() != null ? Long.valueOf(Math.max(0L, end - run.getStartTime().getTime())) : null);
@@ -330,9 +330,9 @@ public class ProcessMonitorService extends MetadataService {
         return new JSONObject()
                 .put("id", run.getId())
                 .put("processRequestId", nullable(request == null ? null : request.getId()))
-                .put("processId", nullable(process == null ? null : process.getId()))
-                .put("processName", nullable(process == null ? null : process.getName()))
-                .put("background", process != null && Boolean.TRUE.equals(process.isBackground()))
+                .put("processId", nullable(process.id))
+                .put("processName", nullable(process.name))
+                .put("background", process.background)
                 .put("status", status.name())
                 .put("statusCode", nullable(run.getStatus()))
                 .put("finished", status != MonitorStatus.RUNNING)
@@ -342,6 +342,38 @@ public class ProcessMonitorService extends MetadataService {
                 .put("duration", nullable(run.getDuration()))
                 .put("updated", iso(run.getUpdated()))
                 .put("updatedMs", nullable(run.getUpdated() == null ? null : Long.valueOf(run.getUpdated().getTime())));
+    }
+
+    /** What the monitor shows of the process of an execution. */
+    private static final class ProcessData {
+        final String id;
+        final String name;
+        final boolean background;
+
+        ProcessData(String id, String name, boolean background) {
+            this.id = id;
+            this.name = name;
+            this.background = background;
+        }
+    }
+
+    /**
+     * Reads the process data the monitor shows. A role that can open the Process Monitor window can still read an
+     * AD_Process only through its id and identifier, so reading its name or its background flag is refused to it
+     * ("Entity ADProcess is not directly readable"): the monitor answered 403 and the new UI took it for a role
+     * without access (ETC-59). The access to the executions is already checked by the window access and by the
+     * readable entity, clients and organizations of the query; only this read of the process is done in admin mode.
+     */
+    private static ProcessData readProcess(Process process) {
+        if (process == null) {
+            return new ProcessData(null, null, false);
+        }
+        try {
+            OBContext.setAdminMode(false);
+            return new ProcessData(process.getId(), process.getName(), Boolean.TRUE.equals(process.isBackground()));
+        } finally {
+            OBContext.restorePreviousMode();
+        }
     }
 
     private static Object nullable(Object value) {
