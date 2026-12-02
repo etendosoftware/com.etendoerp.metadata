@@ -87,6 +87,8 @@ class ProcessMonitorServiceTest extends AbstractMockedContextTest {
     private static final String BACKGROUND = "background";
     private static final String SINCE = "since";
     private static final String EXECUTIONS = "executions";
+    private static final String PROCESS_ID = "processId";
+    private static final String PROCESS_NAME = "processName";
     private static final String BOOM = "java.lang.IllegalStateException: boom";
 
     @Mock private Role role;
@@ -173,7 +175,7 @@ class ProcessMonitorServiceTest extends AbstractMockedContextTest {
             assertTrue(executions.getJSONObject(0).getBoolean("finished"));
             assertEquals("RUNNING", executions.getJSONObject(1).getString(STATUS));
             assertFalse(executions.getJSONObject(1).getBoolean("finished"));
-            assertEquals("Alert Check Process", executions.getJSONObject(0).getString("processName"));
+            assertEquals("Alert Check Process", executions.getJSONObject(0).getString(PROCESS_NAME));
             assertEquals(UPDATED + 5, body.getLong("cursor"));
             assertFalse(body.getBoolean("hasMore"));
         });
@@ -310,7 +312,7 @@ class ProcessMonitorServiceTest extends AbstractMockedContextTest {
     void backgroundFalseSkipsBackgroundFilterAndProcessIdFilters() throws Exception {
         when(request.getPathInfo()).thenReturn(PATH);
         when(request.getParameter(BACKGROUND)).thenReturn("false");
-        when(request.getParameter("processId")).thenReturn("PID9");
+        when(request.getParameter(PROCESS_ID)).thenReturn("PID9");
         runWithMockedContext(() -> {
             List<String> added = addedRestrictions(runList(Collections.emptyList(), 0));
             assertFalse(anyContains(added, BACKGROUND), added.toString());
@@ -401,9 +403,9 @@ class ProcessMonitorServiceTest extends AbstractMockedContextTest {
             new ProcessMonitorService(request, response).process();
 
             JSONObject execution = new JSONObject(responseCapture.toString()).getJSONArray(EXECUTIONS).getJSONObject(0);
-            assertEquals("Alert Check Process", execution.getString("processName"));
+            assertEquals("Alert Check Process", execution.getString(PROCESS_NAME));
             assertTrue(execution.getBoolean(BACKGROUND));
-            assertEquals("P1", execution.getString("processId"));
+            assertEquals("P1", execution.getString(PROCESS_ID));
             assertFalse(adminMode.get(), "the admin mode was left on");
         });
     }
@@ -438,7 +440,7 @@ class ProcessMonitorServiceTest extends AbstractMockedContextTest {
             new ProcessMonitorService(request, response).process();
 
             JSONObject execution = new JSONObject(responseCapture.toString()).getJSONArray(EXECUTIONS).getJSONObject(0);
-            assertTrue(execution.isNull("processName"));
+            assertTrue(execution.isNull(PROCESS_NAME));
             assertFalse(execution.getBoolean(BACKGROUND));
         });
     }
@@ -498,7 +500,7 @@ class ProcessMonitorServiceTest extends AbstractMockedContextTest {
             JSONObject body = new JSONObject(responseCapture.toString());
             assertEquals("COMPLETED", body.getString(STATUS));
             assertTrue(body.isNull("errorMessage"));
-            assertTrue(body.isNull("processId"));
+            assertTrue(body.isNull(PROCESS_ID));
             assertFalse(body.has("request"));
             assertEquals("done", body.getString("log"));
         });
