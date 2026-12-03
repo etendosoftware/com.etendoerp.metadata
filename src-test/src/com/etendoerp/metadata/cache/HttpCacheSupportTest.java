@@ -27,6 +27,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.util.Date;
@@ -57,6 +58,8 @@ class HttpCacheSupportTest extends AbstractMockedContextTest {
     @Mock User user;
     @Mock Language language;
     @Mock Query<Date> query;
+    @Mock Query<Object[]> messagesQuery;
+    @Mock Query<Object[]> translationsQuery;
 
     @Test
     void isCacheableTrueForAllowlistedGetEndpoints() {
@@ -111,17 +114,91 @@ class HttpCacheSupportTest extends AbstractMockedContextTest {
         assertNull(etag[0]);
     }
 
-    @Test
-    void computeETagForLabelsUsesLanguageAndModuleVersions() throws Exception {
+    /**
+     * Computes the labels ETag with the given state of the messages and of their translations.
+     *
+     * @param messages     the {@code max(updated), count(id)} row of AD_Message
+     * @param translations the {@code max(updated), count(id)} row of AD_Message_Trl for the language
+     * @return the ETag
+     * @throws Exception if the mocked context fails
+     */
+    private String labelsETag(Object[] messages, Object[] translations) throws Exception {
         when(language.getId()).thenReturn(LANGUAGE_ID);
         when(obContext.getLanguage()).thenReturn(language);
         when(session.createQuery(anyString(), eq(Date.class))).thenReturn(query);
         when(query.uniqueResult()).thenReturn(new Date(9000L));
+        when(session.createQuery(argThat(s -> s != null && s.contains("from ADMessage m")), eq(Object[].class)))
+                .thenReturn(messagesQuery);
+        when(session.createQuery(argThat(s -> s != null && s.contains("from ADMessageTrl")), eq(Object[].class)))
+                .thenReturn(translationsQuery);
+        when(messagesQuery.uniqueResult()).thenReturn(messages);
+        when(translationsQuery.uniqueResult()).thenReturn(translations);
 
         String[] etag = new String[1];
         runWithMockedContext(() -> etag[0] = HttpCacheSupport.computeETag(Constants.LABELS_PATH));
+        return etag[0];
+    }
 
-        assertNotNull(etag[0]);
+    private static Object[] state(long updated, long count) {
+        return new Object[] { new Date(updated), count };
+    }
+
+    /**
+     * The labels ETag is computed from the language, the modules and the messages, and reads the translations
+     * of the session language.
+     *
+     * @throws Exception if the mocked context fails
+     */
+    @Test
+    void computeETagForLabelsUsesLanguageAndModuleVersions() throws Exception {
+        assertNotNull(labelsETag(state(1000L, 10L), state(2000L, 5L)));
+        verify(translationsQuery).setParameter("languageId", LANGUAGE_ID);
+    }
+
+    /**
+     * A message edited without a module update changes the labels ETag.
+     *
+     * @throws Exception if the mocked context fails
+     */
+    @Test
+    void computeETagForLabelsChangesWhenAMessageChanges() throws Exception {
+        String before = labelsETag(state(1000L, 10L), state(2000L, 5L));
+
+        assertNotEquals(before, labelsETag(state(1500L, 10L), state(2000L, 5L)));
+    }
+
+    /**
+     * A deleted message changes the labels ETag even when the last change stays the same.
+     *
+     * @throws Exception if the mocked context fails
+     */
+    @Test
+    void computeETagForLabelsChangesWhenAMessageIsDeleted() throws Exception {
+        String before = labelsETag(state(1000L, 10L), state(2000L, 5L));
+
+        assertNotEquals(before, labelsETag(state(1000L, 9L), state(2000L, 5L)));
+    }
+
+    /**
+     * A translation added or edited changes the labels ETag.
+     *
+     * @throws Exception if the mocked context fails
+     */
+    @Test
+    void computeETagForLabelsChangesWhenATranslationChanges() throws Exception {
+        String before = labelsETag(state(1000L, 10L), state(2000L, 5L));
+
+        assertNotEquals(before, labelsETag(state(1000L, 10L), state(2500L, 6L)));
+    }
+
+    /**
+     * Tables without rows still give an ETag.
+     *
+     * @throws Exception if the mocked context fails
+     */
+    @Test
+    void computeETagForLabelsWithoutMessages() throws Exception {
+        assertNotNull(labelsETag(null, new Object[] { null, 0L }));
     }
 
     @Test

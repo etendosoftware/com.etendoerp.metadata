@@ -51,7 +51,10 @@ import com.etendoerp.metadata.utils.Constants;
  * <p>
  * {@code /meta/labels} has no single existing "module version" concept that is cheaply
  * queryable per-request; {@code max(AD_Module.updated)} across enabled modules is used as
- * the practical equivalent, since any module install/update touches that column.
+ * the practical equivalent, since any module install/update touches that column. The last change
+ * and the row count of {@code AD_Message} and of the {@code AD_Message_Trl} rows of the language
+ * are added, so a message added, edited or deleted without a module update (from the Messages
+ * window, by SQL, while developing) also changes the ETag.
  * <p>
  * {@code /meta/menu}, {@code /meta/window} and {@code /meta/tab} use a body ETag instead
  * ({@link #computeBodyETag}): an AD fingerprint misses role access changes and business data
@@ -73,6 +76,14 @@ public final class HttpCacheSupport {
             "select max(r." + Constants.UPDATED + ") from ADRole r where r.id = :roleId";
     private static final String MODULE_MAX_UPDATED_HQL =
             "select max(m." + Constants.UPDATED + ") from ADModule m where m.enabled = true";
+    /** Last change and number of messages: an added, edited or deleted message changes the labels ETag. */
+    private static final String MESSAGE_STATE_HQL =
+            "select max(m." + Constants.UPDATED + "), count(m.id) from ADMessage m";
+    /** Last change and number of message translations of one language. */
+    private static final String MESSAGE_TRL_STATE_HQL =
+            "select max(t." + Constants.UPDATED + "), count(t.id) from ADMessageTrl t where t.language.id = :languageId";
+    private static final String LANGUAGE_ID_PARAMETER = "languageId";
+    private static final String FINGERPRINT_SEPARATOR = "|";
 
     private HttpCacheSupport() {
     }
@@ -225,8 +236,31 @@ public final class HttpCacheSupport {
         }
 
         Date maxUpdated = executeMaxUpdated(MODULE_MAX_UPDATED_HQL);
+        // The messages are read fresh on every request (I18NComponent.getLabels), so a message added or edited
+        // without a module update (from the Messages window, by SQL, while developing) must change the ETag too.
+        Query<Object[]> translations = createStateQuery(MESSAGE_TRL_STATE_HQL);
+        translations.setParameter(LANGUAGE_ID_PARAMETER, language.getId());
 
-        return language.getId() + "|" + timestampOf(maxUpdated);
+        return language.getId() + FINGERPRINT_SEPARATOR + timestampOf(maxUpdated) + FINGERPRINT_SEPARATOR
+                + stateOf(createStateQuery(MESSAGE_STATE_HQL)) + FINGERPRINT_SEPARATOR + stateOf(translations);
+    }
+
+    private static Query<Object[]> createStateQuery(String hql) {
+        return OBDal.getInstance().getSession().createQuery(hql, Object[].class);
+    }
+
+    /**
+     * Describes the state of a table as its last change and its number of rows.
+     *
+     * @param query a query answering {@code max(updated), count(id)}
+     * @return the state text
+     */
+    private static String stateOf(Query<Object[]> query) {
+        Object[] row = query.uniqueResult();
+        if (row == null) {
+            return "";
+        }
+        return timestampOf((Date) row[0]) + ":" + row[1];
     }
 
     private static Date executeMaxUpdated(String hql) {
