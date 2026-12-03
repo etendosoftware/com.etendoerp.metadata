@@ -138,6 +138,7 @@ public class Constants {
     public static final String PROCESS_MONITOR_DETAIL_PATH = PROCESS_MONITOR_PATH + "/";
     public static final String INSTANCE_PURPOSE_PATH = "/instance-purpose";
     public static final String FORM_PERSONALIZATION_PATH = "/form-personalization";
+    public static final String UI_EXTENSIONS_PATH = "/ui-extensions";
     public static final String LOCALE_KEY = "Locale";
     public static final String DEFAULT_LOCALE = "en_US";
     public static final String PUBLIC_JS_PATH = "/web/js/";
