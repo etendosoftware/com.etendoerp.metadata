@@ -98,6 +98,10 @@ public class ParameterBuilder extends Builder {
         // always present regardless of the role's derived-read access to OBUIAPP_Parameter.
         putValueOrNull(json, ETMETA_ON_PARAMETER_CHANGE, parameter.getEtmetaOnParameterChange());
         putValueOrNull(json, ETMETA_ON_GRID_LOAD, parameter.getEtmetaOnGridLoad());
+        // Classic function names (e.g. OB.ETRVS.OnChange.organizationOnChange): the New UI resolves them
+        // against the extension scripts a module delivers in web/<javaPackage>/newui/.
+        putValueOrNull(json, Parameter.PROPERTY_ONCHANGEFUNCTION, parameter.getOnChangeFunction());
+        putValueOrNull(json, Parameter.PROPERTY_ONGRIDLOADFUNCTION, parameter.getOnGridLoadFunction());
 
         return json;
     }

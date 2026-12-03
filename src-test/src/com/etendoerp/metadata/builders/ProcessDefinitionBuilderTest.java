@@ -406,4 +406,44 @@ public class ProcessDefinitionBuilderTest {
 
     assertThrows(NullPointerException.class, builder::toJSON);
   }
+
+  /**
+   * The Classic function names of the process hooks (On Load Function, Client Side Validation, On Refresh
+   * Function) are published from the entity getters, so the New UI can resolve them against the module extension
+   * scripts even when the converter omits them for the role.
+   *
+   * @throws JSONException if there is an error creating or manipulating JSON objects
+   */
+  @Test
+  void testToJSONEmitsClassicHookNames() throws JSONException {
+    final String onLoadName = "OB.ACME.onLoad";
+    final String onProcessName = "OB.ACME.onProcess";
+    final String onRefreshName = "OB.ACME.onRefresh";
+    when(mockProcess.getOBUIAPPParameterList()).thenReturn(new ArrayList<>());
+    when(mockProcess.getLoadFunction()).thenReturn(onLoadName);
+    when(mockProcess.getClientSideValidation()).thenReturn(onProcessName);
+    when(mockProcess.getRefreshFunction()).thenReturn(onRefreshName);
+
+    JSONObject result = newBuilderWithConverterReturning(new JSONObject()).toJSON();
+
+    assertEquals(onLoadName, result.getString(Process.PROPERTY_LOADFUNCTION));
+    assertEquals(onProcessName, result.getString(Process.PROPERTY_CLIENTSIDEVALIDATION));
+    assertEquals(onRefreshName, result.getString(Process.PROPERTY_REFRESHFUNCTION));
+  }
+
+  /**
+   * The Classic function name keys are always present, with JSON null when the columns are empty.
+   *
+   * @throws JSONException if there is an error creating or manipulating JSON objects
+   */
+  @Test
+  void testToJSONKeepsClassicHookNamesPresentWhenEmpty() throws JSONException {
+    when(mockProcess.getOBUIAPPParameterList()).thenReturn(new ArrayList<>());
+
+    JSONObject result = newBuilderWithConverterReturning(new JSONObject()).toJSON();
+
+    assertPresentAndNull(result, Process.PROPERTY_LOADFUNCTION);
+    assertPresentAndNull(result, Process.PROPERTY_CLIENTSIDEVALIDATION);
+    assertPresentAndNull(result, Process.PROPERTY_REFRESHFUNCTION);
+  }
 }

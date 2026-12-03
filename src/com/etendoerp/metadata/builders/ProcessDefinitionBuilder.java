@@ -81,6 +81,11 @@ public class ProcessDefinitionBuilder extends Builder {
         putValueOrNull(processJSON, ETMETA_ON_REFRESH, process.getEtmetaOnRefresh());
         putValueOrNull(processJSON, ETMETA_PAYSCRIPT_LOGIC, process.getEtmetaPayscriptLogic());
         putValueOrNull(processJSON, ETMETA_CUSTOM_COMPONENT, process.isEtmetaCustomComponent());
+        // Classic function names of the same hooks (e.g. OB.APRM.MatchStatement.onLoad): the New UI resolves them
+        // against the extension scripts a module delivers in web/<javaPackage>/newui/ when the etmeta body is empty.
+        putValueOrNull(processJSON, Process.PROPERTY_LOADFUNCTION, process.getLoadFunction());
+        putValueOrNull(processJSON, Process.PROPERTY_CLIENTSIDEVALIDATION, process.getClientSideValidation());
+        putValueOrNull(processJSON, Process.PROPERTY_REFRESHFUNCTION, process.getRefreshFunction());
 
         List<ReportDefinition> reports = process.getOBUIAPPReportList();
         if (!reports.isEmpty()) {

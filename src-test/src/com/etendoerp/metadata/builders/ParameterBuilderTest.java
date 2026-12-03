@@ -668,4 +668,38 @@ class ParameterBuilderTest {
     assertPresentAndNull(result, ETMETA_ON_PARAMETER_CHANGE);
     assertPresentAndNull(result, ETMETA_ON_GRID_LOAD);
   }
+
+  /**
+   * Tests that {@code toJSON()} publishes the Classic function names of the parameter hooks
+   * ({@code onChangeFunction}, {@code onGridLoadFunction}) from the entity getters, so the New UI can resolve
+   * them against the module extension scripts whatever the role's read access to the dictionary.
+   *
+   * @throws Exception if JSON processing fails
+   */
+  @Test
+  void toJSONPublishesClassicHookNames() throws Exception {
+    final String onChangeName = "OB.ACME.onChange";
+    final String onGridLoadName = "OB.ACME.onGridLoad";
+
+    JSONObject result = executeToJSON(() -> {
+      when(mockParameter.getOnChangeFunction()).thenReturn(onChangeName);
+      when(mockParameter.getOnGridLoadFunction()).thenReturn(onGridLoadName);
+    }, null, null);
+
+    assertEquals(onChangeName, result.getString(Parameter.PROPERTY_ONCHANGEFUNCTION));
+    assertEquals(onGridLoadName, result.getString(Parameter.PROPERTY_ONGRIDLOADFUNCTION));
+  }
+
+  /**
+   * Tests that the Classic function name keys are always present, with JSON null when the columns are empty.
+   *
+   * @throws Exception if JSON processing fails
+   */
+  @Test
+  void toJSONKeepsClassicHookNamesPresentWhenEmpty() throws Exception {
+    JSONObject result = executeToJSON(null, null, null);
+
+    assertPresentAndNull(result, Parameter.PROPERTY_ONCHANGEFUNCTION);
+    assertPresentAndNull(result, Parameter.PROPERTY_ONGRIDLOADFUNCTION);
+  }
 }
