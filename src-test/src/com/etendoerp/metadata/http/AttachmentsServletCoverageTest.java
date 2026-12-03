@@ -42,12 +42,12 @@ import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.Part;
 
 import org.apache.http.HttpStatus;
-import org.junit.Before;
-import org.junit.Test;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.MockedStatic;
-import org.mockito.junit.MockitoJUnitRunner;
+import org.mockito.junit.jupiter.MockitoExtension;
 import org.openbravo.base.model.Entity;
 import org.openbravo.base.model.ModelProvider;
 import org.openbravo.client.application.attachment.AttachImplementationManager;
@@ -68,7 +68,7 @@ import org.openbravo.test.base.OBBaseTest;
  * DOWNLOAD not found, edit edge cases, getFileName edge cases, init paths,
  * SWS doGet, upload with description, and exception in upload.
  */
-@RunWith(MockitoJUnitRunner.class)
+@ExtendWith(MockitoExtension.class)
 @SuppressWarnings("java:S1448")
 public class AttachmentsServletCoverageTest extends OBBaseTest {
 
@@ -111,7 +111,7 @@ public class AttachmentsServletCoverageTest extends OBBaseTest {
     private ByteArrayOutputStream outputStream;
 
     @Override
-    @Before
+    @BeforeEach
     public void setUp() throws Exception {
         super.setUp();
         servlet = new AttachmentsServlet();

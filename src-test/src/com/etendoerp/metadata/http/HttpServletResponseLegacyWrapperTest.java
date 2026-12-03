@@ -34,11 +34,11 @@ import jakarta.servlet.ServletOutputStream;
 import jakarta.servlet.WriteListener;
 import jakarta.servlet.http.HttpServletResponse;
 
-import org.junit.Before;
-import org.junit.Test;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
-import org.mockito.junit.MockitoJUnitRunner;
+import org.mockito.junit.jupiter.MockitoExtension;
 import org.openbravo.test.base.OBBaseTest;
 
 /**
@@ -57,13 +57,13 @@ import org.openbravo.test.base.OBBaseTest;
  * testing of wrapper behavior without reliance on a full servlet container.</p>
  *
  * <p>Each test method is designed to be independent, ensuring that the state is reset
- * before each test execution. This is achieved through the use of the @Before setup
+ * before each test execution. This is achieved through the use of the @BeforeEach setup
  * method which initializes a fresh instance of HttpServletResponseLegacyWrapper for each test.</p>
  *
  * <p>Tests are annotated with @Test and utilize assertions to validate expected outcomes.
  * Exception handling is also tested to ensure proper error conditions are met.</p>
  */
-@RunWith(MockitoJUnitRunner.class)
+@ExtendWith(MockitoExtension.class)
 public class HttpServletResponseLegacyWrapperTest extends OBBaseTest {
 
   // Test message constants
@@ -84,7 +84,7 @@ public class HttpServletResponseLegacyWrapperTest extends OBBaseTest {
    * @throws Exception if wrapper initialization fails or parent setup encounters issues
    */
   @Override
-  @Before
+  @BeforeEach
   public void setUp() throws Exception {
     super.setUp();
     setupMockResponse();

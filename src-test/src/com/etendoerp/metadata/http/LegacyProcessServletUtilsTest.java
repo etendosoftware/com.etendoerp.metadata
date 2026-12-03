@@ -15,11 +15,13 @@
  */
 package com.etendoerp.metadata.http;
 
-import org.junit.Before;
-import org.junit.Test;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
-import org.mockito.junit.MockitoJUnitRunner;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 import org.openbravo.test.base.OBBaseTest;
 
 import jakarta.servlet.http.HttpServletRequest;
@@ -45,7 +47,8 @@ import static org.mockito.Mockito.when;
  * and legacy class derivation logic.
  * </p>
  */
-@RunWith(MockitoJUnitRunner.Silent.class)
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.LENIENT)
 public class LegacyProcessServletUtilsTest extends OBBaseTest {
     private static final String COMMAND_KEY = "Command";
     private static final String METHOD_IS_VALID_LOCATION = "isValidLocation";
@@ -67,7 +70,7 @@ public class LegacyProcessServletUtilsTest extends OBBaseTest {
     private LegacyProcessServlet legacyProcessServlet;
 
     @Override
-    @Before
+    @BeforeEach
     public void setUp() throws Exception {
         super.setUp();
         legacyProcessServlet = new LegacyProcessServlet();

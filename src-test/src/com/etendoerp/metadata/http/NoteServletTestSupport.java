@@ -34,7 +34,7 @@ import jakarta.servlet.http.HttpServletResponse;
 
 import org.codehaus.jettison.json.JSONException;
 import org.codehaus.jettison.json.JSONObject;
-import org.junit.Before;
+import org.junit.jupiter.api.BeforeEach;
 import org.mockito.Mock;
 import org.mockito.MockedStatic;
 import org.openbravo.base.provider.OBProvider;
@@ -110,7 +110,7 @@ public abstract class NoteServletTestSupport extends OBBaseTest {
      *             when the base test setup or the response writer cannot be initialized
      */
     @Override
-    @Before
+    @BeforeEach
     public void setUp() throws Exception {
         super.setUp();
         servlet = new NotesServlet();

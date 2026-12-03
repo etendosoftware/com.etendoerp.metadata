@@ -30,8 +30,8 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
 import org.codehaus.jettison.json.JSONObject;
-import org.junit.After;
-import org.junit.Before;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.openbravo.base.model.Entity;
 import org.openbravo.base.model.ModelProvider;
 import org.openbravo.base.structure.BaseOBObject;
@@ -73,7 +73,7 @@ public abstract class BaseMetadataServiceTest extends OBBaseTest {
      * for capturing output, and sets up the necessary OBContext for database operations.
      * Also configures mock request paths using the service-specific path.
      */
-    @Before
+    @BeforeEach
     public void setUp() throws Exception {
         setTestUserContext();
 
@@ -93,7 +93,7 @@ public abstract class BaseMetadataServiceTest extends OBBaseTest {
      * Restores the previous OBContext mode and clears any thread-local variables
      * to prevent memory leaks and ensure proper test isolation between test methods.
      */
-    @After
+    @AfterEach
     public void tearDown() {
         try {
             if (OBContext.getOBContext() != null) {

@@ -9,8 +9,8 @@ import java.io.IOException;
 import jakarta.servlet.http.HttpServletResponse;
 
 import org.codehaus.jettison.json.JSONObject;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.openbravo.dal.core.OBContext;
 
 /**
@@ -34,7 +34,7 @@ public class MessageServiceTest extends BaseMetadataServiceTest {
         return "/meta/message";
     }
 
-    @Before
+    @BeforeEach
     public void setUpMessageService() throws Exception {
         messageService = new MessageService(mockRequest, mockResponse);
     }

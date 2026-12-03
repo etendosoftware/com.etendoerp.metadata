@@ -44,12 +44,14 @@ import jakarta.servlet.ServletContext;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
 
-import org.junit.Before;
-import org.junit.Test;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.MockedStatic;
-import org.mockito.junit.MockitoJUnitRunner;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 import org.openbravo.test.base.OBBaseTest;
 
 import com.auth0.jwt.interfaces.Claim;
@@ -78,13 +80,14 @@ import java.util.List;
  * without reliance on external JWT libraries or servlet containers.</p>
  *
  * <p>Each test method is designed to be independent, ensuring that the state is reset
- * before each test execution. This is achieved through the use of the @Before setup
+ * before each test execution. This is achieved through the use of the @BeforeEach setup
  * method which initializes fresh mocks and test data for each test.</p>
  *
  * <p>Tests are annotated with @Test and utilize assertions to validate expected outcomes.
  * Exception handling is also tested to ensure proper error conditions are met.</p>
  */
-@RunWith(MockitoJUnitRunner.Silent.class)
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.LENIENT)
 @SuppressWarnings("java:S1448")
 public class HttpServletRequestWrapperTest extends OBBaseTest {
 
@@ -122,7 +125,7 @@ public class HttpServletRequestWrapperTest extends OBBaseTest {
   private HttpServletRequestWrapper wrapper;
 
   @Override
-  @Before
+  @BeforeEach
   public void setUp() throws Exception {
     super.setUp();
     setupMockRequest();

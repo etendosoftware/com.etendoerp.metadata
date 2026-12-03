@@ -29,8 +29,8 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
 import org.codehaus.jettison.json.JSONObject;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
 import com.etendoerp.metadata.utils.Constants;
@@ -55,7 +55,7 @@ public class MenuServiceTest extends BaseMetadataServiceTest {
         return "/meta/menu";
     }
 
-    @Before
+    @BeforeEach
     public void setUpMenuService() {
         menuService = new MenuService(mockRequest, mockResponse);
     }

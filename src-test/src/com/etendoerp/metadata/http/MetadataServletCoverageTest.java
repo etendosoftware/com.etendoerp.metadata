@@ -29,12 +29,12 @@ import jakarta.servlet.http.HttpServletResponse;
 import com.etendoerp.metadata.exceptions.NotFoundException;
 import com.etendoerp.metadata.service.ServiceFactory;
 import com.etendoerp.metadata.utils.Utils;
-import org.junit.Before;
-import org.junit.Test;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.MockedStatic;
-import org.mockito.junit.MockitoJUnitRunner;
+import org.mockito.junit.jupiter.MockitoExtension;
 import org.openbravo.test.base.OBBaseTest;
 
 /**
@@ -43,7 +43,7 @@ import org.openbravo.test.base.OBBaseTest;
  * header with application/json, getRootCause chained exceptions,
  * buildHtmlError null message, escape null, and doPost/doDelete/doPut methods.
  */
-@RunWith(MockitoJUnitRunner.class)
+@ExtendWith(MockitoExtension.class)
 public class MetadataServletCoverageTest extends OBBaseTest {
 
     private static final String UNKNOWN_PATH = "/unknown";
@@ -62,7 +62,7 @@ public class MetadataServletCoverageTest extends OBBaseTest {
     private StringWriter stringWriter;
 
     @Override
-    @Before
+    @BeforeEach
     public void setUp() throws Exception {
         super.setUp();
         servlet = new MetadataServlet();

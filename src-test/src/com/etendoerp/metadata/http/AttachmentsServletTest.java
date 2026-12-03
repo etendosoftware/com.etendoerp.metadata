@@ -42,14 +42,14 @@ import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.Part;
 
 import org.apache.http.HttpStatus;
-import org.junit.Before;
-import org.junit.Test;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.MockedStatic;
-import org.mockito.junit.MockitoJUnitRunner;
 import org.codehaus.jettison.json.JSONArray;
 import org.codehaus.jettison.json.JSONObject;
+import org.mockito.junit.jupiter.MockitoExtension;
 import org.openbravo.base.model.Entity;
 import org.openbravo.base.model.ModelProvider;
 import org.openbravo.base.structure.BaseOBObject;
@@ -73,7 +73,7 @@ import org.openbravo.test.base.OBBaseTest;
  * ensuring it properly handles LIST, UPLOAD, DOWNLOAD, DOWNLOAD_ALL, EDIT, DELETE,
  * and DELETE_ALL operations for attachments.</p>
  */
-@RunWith(MockitoJUnitRunner.class)
+@ExtendWith(MockitoExtension.class)
 public class AttachmentsServletTest extends OBBaseTest {
 
     private static final String TEST_TAB_ID = "tab-123";
@@ -131,7 +131,7 @@ public class AttachmentsServletTest extends OBBaseTest {
     private ByteArrayOutputStream outputStream;
 
     @Override
-    @Before
+    @BeforeEach
     public void setUp() throws Exception {
         super.setUp();
         servlet = new AttachmentsServlet();

@@ -30,12 +30,12 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
 import org.apache.http.HttpStatus;
-import org.junit.Before;
-import org.junit.Test;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.MockedStatic;
-import org.mockito.junit.MockitoJUnitRunner;
+import org.mockito.junit.jupiter.MockitoExtension;
 import org.openbravo.base.model.Entity;
 import org.openbravo.base.model.ModelProvider;
 import org.openbravo.client.application.attachment.AttachImplementationManager;
@@ -53,7 +53,7 @@ import org.openbravo.test.base.OBBaseTest;
  * 
  * This test suite focuses on parameter validation and error handling scenarios.
  */
-@RunWith(MockitoJUnitRunner.class)
+@ExtendWith(MockitoExtension.class)
 public class AttachmentsServletValidationTest extends OBBaseTest {
 
     private static final String TEST_TAB_ID = "tab-123";
@@ -95,7 +95,7 @@ public class AttachmentsServletValidationTest extends OBBaseTest {
     private StringWriter stringWriter;
 
     @Override
-    @Before
+    @BeforeEach
     public void setUp() throws Exception {
         super.setUp();
         servlet = new AttachmentsServlet();
