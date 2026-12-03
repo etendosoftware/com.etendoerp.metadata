@@ -98,7 +98,7 @@ public class HttpServletResponseLegacyWrapperTest extends OBBaseTest {
    */
   private void setupMockResponse() {
     when(mockResponse.getBufferSize()).thenReturn(DEFAULT_BUFFER_SIZE);
-    when(mockResponse.getCharacterEncoding()).thenReturn(UTF8_ENCODING);
+    lenient().when(mockResponse.getCharacterEncoding()).thenReturn(UTF8_ENCODING);
   }
 
   /**

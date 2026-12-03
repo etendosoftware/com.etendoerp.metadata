@@ -75,7 +75,7 @@ final class AttachmentsAccessStubs {
      * authorization denies access (it does not exist).
      */
     static void stubRecordNotFound(OBDal mockDal, String recordId) {
-        lenient().when(mockDal.get(ENTITY_ORDER, recordId)).thenReturn(null);
+        lenient().doReturn(null).when(mockDal).get(ENTITY_ORDER, recordId);
     }
 
     /**
@@ -84,7 +84,7 @@ final class AttachmentsAccessStubs {
      */
     static BaseOBObject stubRecordVisible(OBDal mockDal, String recordId) {
         BaseOBObject ownerRecord = mock(BaseOBObject.class);
-        lenient().when(mockDal.get(ENTITY_ORDER, recordId)).thenReturn(ownerRecord);
+        lenient().doReturn(ownerRecord).when(mockDal).get(ENTITY_ORDER, recordId);
         return ownerRecord;
     }
 
@@ -123,7 +123,7 @@ final class AttachmentsAccessStubs {
         lenient().when(((ClientEnabled) ownerRecord).getClient()).thenReturn(mockClient);
         lenient().when(mockClient.getId()).thenReturn(clientId);
         lenient().when(mockContext.getReadableClients()).thenReturn(new String[] { "0" });
-        lenient().when(mockDal.get(ENTITY_ORDER, recordId)).thenReturn(ownerRecord);
+        lenient().doReturn(ownerRecord).when(mockDal).get(ENTITY_ORDER, recordId);
         return ownerRecord;
     }
 
@@ -144,7 +144,7 @@ final class AttachmentsAccessStubs {
         BaseOBObject ownerRecord = mock(BaseOBObject.class, withSettings().extraInterfaces(OrganizationEnabled.class));
         lenient().when(((OrganizationEnabled) ownerRecord).getOrganization()).thenReturn(mockOrganization);
         lenient().when(mockOrganization.getId()).thenReturn(orgId);
-        lenient().when(mockDal.get(ENTITY_ORDER, recordId)).thenReturn(ownerRecord);
+        lenient().doReturn(ownerRecord).when(mockDal).get(ENTITY_ORDER, recordId);
         return ownerRecord;
     }
 }

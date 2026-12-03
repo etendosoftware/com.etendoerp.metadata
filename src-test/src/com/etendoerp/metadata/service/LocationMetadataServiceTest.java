@@ -33,6 +33,7 @@ import static org.junit.jupiter.api.Assertions.fail;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.when;
 
 import java.io.BufferedReader;
@@ -102,7 +103,7 @@ public class LocationMetadataServiceTest extends OBBaseTest {
   @BeforeEach
   public void setUp() throws Exception {
     super.setUp();
-    when(response.getWriter()).thenReturn(printWriter);
+    lenient().when(response.getWriter()).thenReturn(printWriter);
 
     locationMetadataService = new LocationMetadataService(request, response);
     setLocationService(locationMetadataService, locationService);

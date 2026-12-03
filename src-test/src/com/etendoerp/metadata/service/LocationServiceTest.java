@@ -38,6 +38,7 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.when;
 
 import java.util.Map;
@@ -116,12 +117,12 @@ public class LocationServiceTest extends OBBaseTest {
             REGION_ID_HYPHEN
         );
         
-        when(obProvider.get(Location.class)).thenReturn(location);
-        when(obContext.getUser()).thenReturn(user);
-        when(obDal.get(Country.class, COUNTRY_ID_HYPHEN)).thenReturn(country);
-        when(obDal.get(Region.class, REGION_ID_HYPHEN)).thenReturn(region);
-        when(country.getName()).thenReturn("United States");
-        when(region.getName()).thenReturn("California");
+        lenient().when(obProvider.get(Location.class)).thenReturn(location);
+        lenient().when(obContext.getUser()).thenReturn(user);
+        lenient().when(obDal.get(Country.class, COUNTRY_ID_HYPHEN)).thenReturn(country);
+        lenient().when(obDal.get(Region.class, REGION_ID_HYPHEN)).thenReturn(region);
+        lenient().when(country.getName()).thenReturn("United States");
+        lenient().when(region.getName()).thenReturn("California");
     }
 
     /**
@@ -265,7 +266,7 @@ public class LocationServiceTest extends OBBaseTest {
                 messageUtilsMock.when(() -> OBMessageUtils.messageBD("ETMETA_CountryNotFound"))
                     .thenReturn("Country not found");
             
-                when(obDal.get(Country.class, COUNTRY_ID_HYPHEN)).thenReturn(null);
+                lenient().when(obDal.get(Country.class, COUNTRY_ID_HYPHEN)).thenReturn(null);
             
                 locationService.createLocation(locationData);
             }
@@ -291,7 +292,7 @@ public class LocationServiceTest extends OBBaseTest {
                 messageUtilsMock.when(() -> OBMessageUtils.messageBD("ETMETA_RegionNotFound"))
                     .thenReturn("Region not found");
             
-                when(obDal.get(Region.class, REGION_ID_HYPHEN)).thenReturn(null);
+                lenient().when(obDal.get(Region.class, REGION_ID_HYPHEN)).thenReturn(null);
             
                 locationService.createLocation(locationData);
             }

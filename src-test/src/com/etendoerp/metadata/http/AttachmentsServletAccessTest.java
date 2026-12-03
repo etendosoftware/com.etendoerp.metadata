@@ -114,8 +114,8 @@ public class AttachmentsServletAccessTest extends OBBaseTest {
         stringWriter = new StringWriter();
         PrintWriter printWriter = new PrintWriter(stringWriter);
 
-        when(mockResponse.getWriter()).thenReturn(printWriter);
-        when(mockResponse.getOutputStream()).thenReturn(new ServletOutputStream() {
+        lenient().when(mockResponse.getWriter()).thenReturn(printWriter);
+        lenient().when(mockResponse.getOutputStream()).thenReturn(new ServletOutputStream() {
             @Override
             public void write(int b) {
                 // not exercised in these tests

@@ -51,6 +51,7 @@ public class MetadataServletCoverageTest extends OBBaseTest {
     private static final String UNKNOWN_URI = "/sws/com.etendoerp.metadata.meta/unknown";
     private static final String APPLICATION_JSON = "application/json";
     private static final String ACCEPT_HEADER = "Accept";
+    private static final String AUTHORIZATION_HEADER = "Authorization";
     private static final String TEXT_HTML = "text/html";
     private static final String TEST_PATH = "/test";
 
@@ -69,6 +70,8 @@ public class MetadataServletCoverageTest extends OBBaseTest {
         stringWriter = new StringWriter();
         PrintWriter printWriter = new PrintWriter(stringWriter);
         lenient().when(mockResponse.getWriter()).thenReturn(printWriter);
+        // Anonymous request: the servlet looks for a Bearer token before handling the path
+        lenient().when(mockRequest.getHeader(AUTHORIZATION_HEADER)).thenReturn(null);
     }
 
     // ==================== doPost method ====================

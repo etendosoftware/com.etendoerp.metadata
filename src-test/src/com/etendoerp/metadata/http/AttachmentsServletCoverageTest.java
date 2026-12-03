@@ -203,7 +203,10 @@ public class AttachmentsServletCoverageTest extends OBBaseTest {
         when(mockRequest.getParameter(COMMAND)).thenReturn("EDIT");
         when(mockRequest.getParameter(ATTACHMENT_ID)).thenReturn(TEST_ATTACHMENT_ID);
         when(mockRequest.getParameter(TAB_ID)).thenReturn(TEST_TAB_ID);
-        when(mockRequest.getParameter(DESCRIPTION_PARAM)).thenReturn(descriptionParam);
+        if (descriptionParam != null) {
+            // only read when the body has no description; a null parameter is the mock default
+            when(mockRequest.getParameter(DESCRIPTION_PARAM)).thenReturn(descriptionParam);
+        }
         when(mockRequest.getReader()).thenReturn(new BufferedReader(new StringReader(body)));
     }
 
