@@ -37,12 +37,12 @@ import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.Part;
 
 import org.apache.http.HttpStatus;
-import org.junit.Before;
-import org.junit.Test;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.MockedStatic;
-import org.mockito.junit.MockitoJUnitRunner;
+import org.mockito.junit.jupiter.MockitoExtension;
 import org.openbravo.base.model.Entity;
 import org.openbravo.base.model.ModelProvider;
 import org.openbravo.client.application.attachment.AttachImplementationManager;
@@ -61,7 +61,7 @@ import org.openbravo.test.base.OBBaseTest;
  * <p>These tests verify that the DOWNLOAD command denies access when the attachment's
  * owning record is not visible to the caller (an IDOR fix), and allows it when it is.</p>
  */
-@RunWith(MockitoJUnitRunner.class)
+@ExtendWith(MockitoExtension.class)
 public class AttachmentsServletAccessTest extends OBBaseTest {
 
     private static final String TEST_ATTACHMENT_ID = "attachment-abc";
@@ -102,7 +102,7 @@ public class AttachmentsServletAccessTest extends OBBaseTest {
     private StringWriter stringWriter;
 
     @Override
-    @Before
+    @BeforeEach
     public void setUp() throws Exception {
         super.setUp();
         servlet = new AttachmentsServlet();
@@ -114,8 +114,8 @@ public class AttachmentsServletAccessTest extends OBBaseTest {
         stringWriter = new StringWriter();
         PrintWriter printWriter = new PrintWriter(stringWriter);
 
-        when(mockResponse.getWriter()).thenReturn(printWriter);
-        when(mockResponse.getOutputStream()).thenReturn(new ServletOutputStream() {
+        lenient().when(mockResponse.getWriter()).thenReturn(printWriter);
+        lenient().when(mockResponse.getOutputStream()).thenReturn(new ServletOutputStream() {
             @Override
             public void write(int b) {
                 // not exercised in these tests

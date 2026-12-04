@@ -24,9 +24,9 @@ import static org.mockito.Mockito.verify;
 import org.apache.http.HttpStatus;
 import org.codehaus.jettison.json.JSONException;
 import org.codehaus.jettison.json.JSONObject;
-import org.junit.Test;
-import org.junit.runner.RunWith;
-import org.mockito.junit.MockitoJUnitRunner;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.junit.jupiter.MockitoExtension;
 
 /**
  * Regression tests for ETP-6074 Finding 8: generic {@code catch (Exception e)} blocks in
@@ -34,7 +34,7 @@ import org.mockito.junit.MockitoJUnitRunner;
  * {@link Throwable#getMessage()}, which can leak internal detail (e.g. JSON parser internals,
  * SQL fragments, schema names, file paths).
  */
-@RunWith(MockitoJUnitRunner.class)
+@ExtendWith(MockitoExtension.class)
 public class NotesServletErrorTest extends NoteServletTestSupport {
 
     private static final String MALFORMED_JSON_BODY = "{bad json";

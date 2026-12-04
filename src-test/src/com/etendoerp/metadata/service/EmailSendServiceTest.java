@@ -39,8 +39,8 @@ import java.util.Set;
 
 import jakarta.servlet.http.Part;
 import org.codehaus.jettison.json.JSONObject;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.openbravo.base.exception.OBException;
 import org.openbravo.dal.service.OBDal;
 import org.openbravo.model.ad.ui.Tab;
@@ -113,7 +113,7 @@ public class EmailSendServiceTest extends BaseMetadataServiceTest {
         return MetadataTestConstants.EMAIL_SEND_PATH;
     }
 
-    @Before
+    @BeforeEach
     public void setUpEmailSendService() {
         emailSendService = new EmailSendService(mockRequest, mockResponse);
     }

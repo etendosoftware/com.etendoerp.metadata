@@ -17,6 +17,7 @@
 package com.etendoerp.metadata.service;
 
 import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
@@ -32,7 +33,7 @@ import jakarta.servlet.ReadListener;
 import jakarta.servlet.ServletInputStream;
 
 import org.hibernate.Session;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 import org.mockito.MockedStatic;
 import org.openbravo.dal.service.OBDal;
 import org.openbravo.model.ad.process.ProcessInstance;
@@ -131,64 +132,72 @@ public class ProcessExecutionServiceTest extends BaseMetadataServiceTest {
      * Tests that execute action throws InternalServerException when processId is
      * missing.
      */
-    @Test(expected = InternalServerException.class)
+    @Test
     public void testExecuteActionWithMissingProcessId() throws Exception {
-        when(mockRequest.getMethod()).thenReturn(POST_METHOD);
-        String body = "{\"recordId\":\"" + RECORD_ID + "\"}";
-        when(mockRequest.getInputStream()).thenReturn(new MockServletInputStream(body));
+        assertThrows(InternalServerException.class, () -> {
+            when(mockRequest.getMethod()).thenReturn(POST_METHOD);
+            String body = "{\"recordId\":\"" + RECORD_ID + "\"}";
+            when(mockRequest.getInputStream()).thenReturn(new MockServletInputStream(body));
 
-        ProcessExecutionService service = new ProcessExecutionService(mockRequest, mockResponse);
-        service.process();
+            ProcessExecutionService service = new ProcessExecutionService(mockRequest, mockResponse);
+            service.process();
+        });
     }
 
     /**
      * Tests that execute action throws NotFoundException when process is not found.
      */
-    @Test(expected = NotFoundException.class)
+    @Test
     public void testExecuteActionWithNonExistentProcess() throws Exception {
-        when(mockRequest.getMethod()).thenReturn(POST_METHOD);
-        String body = "{\"processId\":\"nonexistent\",\"recordId\":\"" + RECORD_ID + "\"}";
-        when(mockRequest.getInputStream()).thenReturn(new MockServletInputStream(body));
+        assertThrows(NotFoundException.class, () -> {
+            when(mockRequest.getMethod()).thenReturn(POST_METHOD);
+            String body = "{\"processId\":\"nonexistent\",\"recordId\":\"" + RECORD_ID + "\"}";
+            when(mockRequest.getInputStream()).thenReturn(new MockServletInputStream(body));
 
-        try (MockedStatic<OBDal> obDalStatic = mockStatic(OBDal.class)) {
-            OBDal obDal = mock(OBDal.class);
-            obDalStatic.when(OBDal::getInstance).thenReturn(obDal);
-            when(obDal.get(Process.class, "nonexistent")).thenReturn(null);
+            try (MockedStatic<OBDal> obDalStatic = mockStatic(OBDal.class)) {
+                OBDal obDal = mock(OBDal.class);
+                obDalStatic.when(OBDal::getInstance).thenReturn(obDal);
+                when(obDal.get(Process.class, "nonexistent")).thenReturn(null);
 
-            ProcessExecutionService service = new ProcessExecutionService(mockRequest, mockResponse);
-            service.process();
-        }
+                ProcessExecutionService service = new ProcessExecutionService(mockRequest, mockResponse);
+                service.process();
+            }
+        });
     }
 
     /**
      * Tests that status action throws NotFoundException when path is invalid.
      */
-    @Test(expected = NotFoundException.class)
+    @Test
     public void testStatusActionWithInvalidPath() throws Exception {
-        when(mockRequest.getMethod()).thenReturn(GET_METHOD);
-        when(mockRequest.getPathInfo()).thenReturn("/invalid/path");
+        assertThrows(NotFoundException.class, () -> {
+            when(mockRequest.getMethod()).thenReturn(GET_METHOD);
+            when(mockRequest.getPathInfo()).thenReturn("/invalid/path");
 
-        ProcessExecutionService service = new ProcessExecutionService(mockRequest, mockResponse);
-        service.process();
+            ProcessExecutionService service = new ProcessExecutionService(mockRequest, mockResponse);
+            service.process();
+        });
     }
 
     /**
      * Tests that status action throws NotFoundException when process instance is
      * not found.
      */
-    @Test(expected = NotFoundException.class)
+    @Test
     public void testStatusActionWithNonExistentProcessInstance() throws Exception {
-        when(mockRequest.getMethod()).thenReturn(GET_METHOD);
-        when(mockRequest.getPathInfo()).thenReturn(Constants.PROCESS_PATH + "/status/nonexistent");
+        assertThrows(NotFoundException.class, () -> {
+            when(mockRequest.getMethod()).thenReturn(GET_METHOD);
+            when(mockRequest.getPathInfo()).thenReturn(Constants.PROCESS_PATH + "/status/nonexistent");
 
-        try (MockedStatic<OBDal> obDalStatic = mockStatic(OBDal.class)) {
-            OBDal obDal = mock(OBDal.class);
-            obDalStatic.when(OBDal::getInstance).thenReturn(obDal);
-            when(obDal.get(ProcessInstance.class, "nonexistent")).thenReturn(null);
+            try (MockedStatic<OBDal> obDalStatic = mockStatic(OBDal.class)) {
+                OBDal obDal = mock(OBDal.class);
+                obDalStatic.when(OBDal::getInstance).thenReturn(obDal);
+                when(obDal.get(ProcessInstance.class, "nonexistent")).thenReturn(null);
 
-            ProcessExecutionService service = new ProcessExecutionService(mockRequest, mockResponse);
-            service.process();
-        }
+                ProcessExecutionService service = new ProcessExecutionService(mockRequest, mockResponse);
+                service.process();
+            }
+        });
     }
 
     private static class MockServletInputStream extends ServletInputStream {

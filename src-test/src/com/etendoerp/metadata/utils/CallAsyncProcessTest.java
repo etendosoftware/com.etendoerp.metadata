@@ -43,9 +43,9 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.atomic.AtomicReference;
 
 import org.hibernate.Session;
-import org.junit.After;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.mockito.MockedStatic;
 import org.openbravo.base.provider.OBProvider;
 import org.openbravo.base.session.OBPropertiesProvider;
@@ -96,7 +96,7 @@ public class CallAsyncProcessTest extends OBBaseTest {
     private CallAsyncProcess callAsyncProcess;
     private ExecutorService originalExecutor;
 
-    @Before
+    @BeforeEach
     public void setUpMocks() throws Exception {
         process = mock(Process.class);
         pInstance = mock(ProcessInstance.class);
@@ -115,7 +115,7 @@ public class CallAsyncProcessTest extends OBBaseTest {
         field.set(callAsyncProcess, mock(ExecutorService.class));
     }
 
-    @After
+    @AfterEach
     public void tearDownMocks() throws Exception {
         Field field = CallAsyncProcess.class.getDeclaredField(EXECUTOR_FIELD);
         field.setAccessible(true);

@@ -18,8 +18,8 @@ package com.etendoerp.metadata.http;
 
 import com.etendoerp.metadata.utils.Constants;
 import com.etendoerp.metadata.utils.Utils;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.openbravo.base.weld.test.WeldBaseTest;
 
@@ -39,7 +39,7 @@ public class MetadataServletTest extends WeldBaseTest {
   private HttpServletResponse res;
 
   @Override
-  @Before
+  @BeforeEach
   public void setUp() throws Exception {
     super.setUp();
     servlet = new MetadataServlet();

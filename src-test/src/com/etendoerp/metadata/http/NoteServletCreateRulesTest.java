@@ -28,11 +28,11 @@ import static org.mockito.Mockito.when;
 
 import org.apache.http.HttpStatus;
 import org.codehaus.jettison.json.JSONObject;
-import org.junit.Test;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.MockedStatic;
-import org.mockito.junit.MockitoJUnitRunner;
+import org.mockito.junit.jupiter.MockitoExtension;
 import org.openbravo.base.model.Entity;
 import org.openbravo.base.model.ModelProvider;
 import org.openbravo.base.model.Property;
@@ -53,7 +53,7 @@ import org.openbravo.model.common.enterprise.Organization;
  * notes section does, falling back to the session organization.</li>
  * </ul>
  */
-@RunWith(MockitoJUnitRunner.class)
+@ExtendWith(MockitoExtension.class)
 public class NoteServletCreateRulesTest extends NoteServletTestSupport {
 
     private static final int MAX_NOTE_LENGTH = 5;

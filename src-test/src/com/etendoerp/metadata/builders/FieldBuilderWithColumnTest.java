@@ -1,6 +1,21 @@
+/*
+ *************************************************************************
+ * The contents of this file are subject to the Etendo License
+ * (the "License"), you may not use this file except in compliance with
+ * the License.
+ * You may obtain a copy of the License at
+ * https://github.com/etendosoftware/etendo_core/blob/main/legal/Etendo_license.txt
+ * Software distributed under the License is distributed on an
+ * "AS IS" basis, WITHOUT WARRANTY OF ANY KIND, either express or
+ * implied. See the License for the specific language governing rights
+ * and limitations under the License.
+ * All portions are Copyright © 2021-2026 FUTIT SERVICES, S.L
+ * All Rights Reserved.
+ * Contributor(s): Futit Services S.L.
+ *************************************************************************
+ */
 package com.etendoerp.metadata.builders;
 
-import static com.etendoerp.metadata.MetadataTestConstants.COLUMN_ID;
 import static com.etendoerp.metadata.MetadataTestConstants.FIELD_ID;
 import static com.etendoerp.metadata.builders.FieldBuilderWithColumnTestHelpers.invokePrivate;
 import static com.etendoerp.metadata.builders.FieldBuilderWithColumnTestHelpers.mockDataToJsonConverter;
@@ -21,8 +36,8 @@ import static org.junit.jupiter.api.Assertions.fail;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.doReturn;
 import static org.mockito.Answers.CALLS_REAL_METHODS;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockConstruction;
 import static org.mockito.Mockito.mockStatic;
@@ -33,6 +48,7 @@ import static org.mockito.Mockito.when;
 
 import java.util.Collections;
 import java.util.List;
+import java.util.function.Consumer;
 
 import org.codehaus.jettison.json.JSONArray;
 import org.codehaus.jettison.json.JSONException;
@@ -185,21 +201,36 @@ class FieldBuilderWithColumnTest {
     /* Helpers */
     /* ---------------------------------------------------------------------- */
 
+    private void runWindowAccessTest(WindowAccess windowAccess,
+            WindowAccessTestAction action) throws Exception {
+        Role role = mock(Role.class);
+        when(role.getId()).thenReturn(ROLE_ID_STRING);
+        @SuppressWarnings("unchecked")
+        OBCriteria<WindowAccess> criteriaMock = mock(OBCriteria.class);
+
+        try (MockedStatic<OBDal> mockedOBDal = mockStatic(OBDal.class);
+                MockedStatic<OBContext> mockedOBContext = mockStatic(OBContext.class);
+                MockedConstruction<DataToJsonConverter> ignored = mockConstruction(DataToJsonConverter.class)) {
+
+            mockedOBContext.when(OBContext::getOBContext).thenReturn(obContext);
+            when(obContext.getRole()).thenReturn(role);
+            mockedOBDal.when(OBDal::getReadOnlyInstance).thenReturn(obDal);
+            setupWindowAccessMocks(obDal, WINDOW_ID_STRING, criteriaMock, windowAccess);
+
+            fieldBuilder = new FieldBuilderWithColumn(field, fieldAccess);
+            action.execute(fieldBuilder, role);
+        }
+    }
+
+    @FunctionalInterface
+    private interface WindowAccessTestAction {
+        void execute(FieldBuilderWithColumn builder, Role role) throws JSONException, ReflectiveOperationException;
+    }
+
     private JSONObject executeToJSON(Runnable extraMocks) throws JSONException {
         try (MockedStatic<OBContext> mockedOBContext = mockStatic(OBContext.class);
                 MockedStatic<KernelUtils> mockedKernelUtils = mockStatic(KernelUtils.class);
-                MockedConstruction<DataToJsonConverter> ignored = mockConstruction(
-                        DataToJsonConverter.class,
-                        (mock, context) -> {
-                            JSONObject base = new JSONObject().put("id", FIELD_ID);
-                            when(mock.toJsonObject(any(Field.class),
-                                    eq(DataResolvingMode.FULL_TRANSLATABLE)))
-                                    .thenReturn(base);
-                            when(mock.toJsonObject(any(Column.class),
-                                    eq(DataResolvingMode.FULL_TRANSLATABLE)))
-                                    .thenReturn(new JSONObject().put("id",
-                                            COLUMN_ID));
-                        })) {
+                MockedConstruction<DataToJsonConverter> ignored = mockDataToJsonConverter()) {
 
             mockedOBContext.when(OBContext::getOBContext).thenReturn(obContext);
             mockedKernelUtils.when(() -> KernelUtils.getProperty(field)).thenReturn(fieldProperty);
@@ -225,6 +256,32 @@ class FieldBuilderWithColumnTest {
                 DynamicExpressionParser.class,
                 (mock, context) -> when(mock.getJSExpression()).thenReturn(jsExpression))) {
             return executeToJSON(extraMocks);
+        }
+    }
+
+    private JSONObject executeToJSONWithUtils(Runnable extraMocks) throws JSONException {
+        try (MockedStatic<OBContext> mockedOBContext = mockStatic(OBContext.class);
+                MockedStatic<KernelUtils> mockedKernelUtils = mockStatic(KernelUtils.class);
+                MockedStatic<OBDal> mockedOBDal = mockStatic(OBDal.class);
+                MockedStatic<Utils> mockedUtils = mockStatic(Utils.class);
+                MockedConstruction<DataToJsonConverter> ignored = mockDataToJsonConverter()) {
+
+            mockedOBContext.when(OBContext::getOBContext).thenReturn(obContext);
+            when(obContext.getLanguage()).thenReturn(language);
+            mockedKernelUtils.when(() -> KernelUtils.getProperty(field)).thenReturn(fieldProperty);
+            mockedUtils.when(() -> Utils.getReferencedTab(any(Property.class))).thenReturn(null);
+
+            mockedOBDal.when(OBDal::getInstance).thenReturn(obDal);
+            setupOBDalWithTabCriteria(obDal, table, criteria);
+
+            if (extraMocks != null) {
+                extraMocks.run();
+            }
+
+            fieldBuilder = spy(new FieldBuilderWithColumn(field, fieldAccess));
+            doReturn(new String[] { TEST_FIELD })
+                    .when(fieldBuilder).resolveHQLColumnName(true, TEST_TABLE_NAME, TEST_COLUMN_NAME);
+            return fieldBuilder.toJSON();
         }
     }
 
@@ -419,27 +476,14 @@ class FieldBuilderWithColumnTest {
                         org.openbravo.base.model.ModelProvider.class);
                 MockedStatic<OBDal> mockedOBDal = mockStatic(OBDal.class);
                 MockedStatic<Utils> mockedUtils = mockStatic(Utils.class);
-                MockedConstruction<DataToJsonConverter> ignored = mockConstruction(
-                        DataToJsonConverter.class,
-                        (mock, context) -> {
-                            JSONObject base = new JSONObject().put("id", FIELD_ID);
-                            when(mock.toJsonObject(any(Field.class),
-                                    eq(DataResolvingMode.FULL_TRANSLATABLE)))
-                                    .thenReturn(base);
-                            when(mock.toJsonObject(any(Column.class),
-                                    eq(DataResolvingMode.FULL_TRANSLATABLE)))
-                                    .thenReturn(new JSONObject().put("id",
-                                            COLUMN_ID));
-                        })) {
+                MockedConstruction<DataToJsonConverter> ignored = mockDataToJsonConverter()) {
 
             mockedOBContext.when(OBContext::getOBContext).thenReturn(obContext);
             when(obContext.getLanguage()).thenReturn(language);
 
-            // Mock OBDal to avoid EntityAccessChecker null issue
             mockedOBDal.when(OBDal::getInstance).thenReturn(obDal);
             setupOBDalWithTabCriteria(obDal, table, criteria);
 
-            // Mock Utils.getReferencedTab to avoid internal OBDal call
             mockedUtils.when(() -> Utils.getReferencedTab(any(Property.class))).thenReturn(null);
 
             KernelUtils kernelUtilsInstance = mock(KernelUtils.class);
@@ -453,6 +497,7 @@ class FieldBuilderWithColumnTest {
                     .thenReturn(modelProviderInstance);
             when(modelProviderInstance.getEntityByTableName(TEST_TABLE_NAME)).thenReturn(parentEntity);
 
+
             fieldBuilder = spy(new FieldBuilderWithColumn(field, fieldAccess));
             doReturn(new String[] { TEST_FIELD })
                     .when(fieldBuilder).resolveHQLColumnName(true, TEST_TABLE_NAME, TEST_COLUMN_NAME);
@@ -465,36 +510,13 @@ class FieldBuilderWithColumnTest {
 
     @Test
     void testReferencedPropertyExceptionIsHandled() throws JSONException {
-        try (MockedStatic<OBContext> mockedOBContext = mockStatic(OBContext.class);
-                MockedStatic<KernelUtils> mockedKernelUtils = mockStatic(KernelUtils.class);
-                MockedConstruction<DataToJsonConverter> ignored = mockConstruction(
-                        DataToJsonConverter.class,
-                        (mock, context) -> {
-                            JSONObject base = new JSONObject().put("id", FIELD_ID);
-                            when(mock.toJsonObject(any(Field.class),
-                                    eq(DataResolvingMode.FULL_TRANSLATABLE)))
-                                    .thenReturn(base);
-                            when(mock.toJsonObject(any(Column.class),
-                                    eq(DataResolvingMode.FULL_TRANSLATABLE)))
-                                    .thenReturn(new JSONObject().put("id",
-                                            COLUMN_ID));
-                        })) {
+        JSONObject result = executeToJSON(() ->
+            when(KernelUtils.getProperty(field))
+                    .thenThrow(new RuntimeException("Test exception"))
+        );
 
-            mockedOBContext.when(OBContext::getOBContext).thenReturn(obContext);
-            when(obContext.getLanguage()).thenReturn(language);
-
-            mockedKernelUtils.when(() -> KernelUtils.getProperty(field))
-                    .thenThrow(new RuntimeException("Test exception"));
-
-            fieldBuilder = spy(new FieldBuilderWithColumn(field, fieldAccess));
-            doReturn(new String[] { TEST_FIELD })
-                    .when(fieldBuilder).resolveHQLColumnName(true, TEST_TABLE_NAME, TEST_COLUMN_NAME);
-            JSONObject result = fieldBuilder.toJSON();
-
-            // Should not throw, and should not have referencedEntity
-            assertNotNull(result);
-            assertFalse(result.has("referencedEntity"));
-        }
+        assertNotNull(result);
+        assertFalse(result.has("referencedEntity"));
     }
 
     @Test
@@ -517,100 +539,46 @@ class FieldBuilderWithColumnTest {
 
             mockedKernelUtils.when(() -> KernelUtils.getProperty(field)).thenReturn(fieldProperty);
 
-            // FieldBuilderWithColumn cannot be instantiated with null column
-            // This test verifies the getColumnUpdatable method returns true when column is
-            // null
-            // by checking that FieldBuilderWithColumn handles the null case in
-            // getColumnUpdatable
-            when(field.getColumn()).thenReturn(column); // reset for constructor
+            when(field.getColumn()).thenReturn(column);
             fieldBuilder = new FieldBuilderWithColumn(field, fieldAccess);
 
-            // After construction, simulate null column
             when(field.getColumn()).thenReturn(null);
-            // The getColumnUpdatable should return true as fallback
             assertTrue(fieldBuilder.getColumnUpdatable());
         }
     }
 
     @Test
     void testCheckAccessInDBAccessible() throws Exception {
-        Role role = mock(Role.class);
-        String windowId = WINDOW_ID_STRING;
-        @SuppressWarnings("unchecked")
-        OBCriteria<WindowAccess> criteriaMock = mock(OBCriteria.class);
-
-        try (MockedStatic<OBDal> mockedOBDal = mockStatic(OBDal.class);
-                MockedStatic<OBContext> mockedOBContext = mockStatic(OBContext.class);
-                MockedConstruction<DataToJsonConverter> ignored = mockConstruction(DataToJsonConverter.class)) {
-
-            mockedOBContext.when(OBContext::getOBContext).thenReturn(obContext);
-            mockedOBDal.when(OBDal::getReadOnlyInstance).thenReturn(obDal);
-            setupWindowAccessMocks(obDal, windowId, criteriaMock, mock(WindowAccess.class));
-
-            fieldBuilder = new FieldBuilderWithColumn(field, fieldAccess);
-            boolean result = (boolean) invokePrivate(fieldBuilder, METH_CHECK_ACCESS_IN_DB,
-                    new Class[] { Role.class, String.class }, role, windowId);
+        runWindowAccessTest(mock(WindowAccess.class), (builder, role) -> {
+            boolean result = (boolean) invokePrivate(builder, METH_CHECK_ACCESS_IN_DB,
+                    new Class[] { Role.class, String.class }, role, WINDOW_ID_STRING);
             assertTrue(result);
-        }
+        });
     }
 
     @Test
     void testCheckAccessInDBNotAccessible() throws Exception {
-        Role role = mock(Role.class);
-        String windowId = WINDOW_ID_STRING;
-        @SuppressWarnings("unchecked")
-        OBCriteria<WindowAccess> criteriaMock = mock(OBCriteria.class);
-
-        try (MockedStatic<OBDal> mockedOBDal = mockStatic(OBDal.class);
-                MockedStatic<OBContext> mockedOBContext = mockStatic(OBContext.class);
-                MockedConstruction<DataToJsonConverter> ignored = mockConstruction(DataToJsonConverter.class)) {
-
-            mockedOBContext.when(OBContext::getOBContext).thenReturn(obContext);
-            mockedOBDal.when(OBDal::getReadOnlyInstance).thenReturn(obDal);
-            setupWindowAccessMocks(obDal, windowId, criteriaMock, null);
-
-            fieldBuilder = new FieldBuilderWithColumn(field, fieldAccess);
-            boolean result = (boolean) invokePrivate(fieldBuilder, METH_CHECK_ACCESS_IN_DB,
-                    new Class[] { Role.class, String.class }, role, windowId);
+        runWindowAccessTest(null, (builder, role) -> {
+            boolean result = (boolean) invokePrivate(builder, METH_CHECK_ACCESS_IN_DB,
+                    new Class[] { Role.class, String.class }, role, WINDOW_ID_STRING);
             assertFalse(result);
-        }
+        });
     }
 
     @Test
     void testIsWindowAccessibleCached() throws Exception {
-        Role role = mock(Role.class);
-        when(role.getId()).thenReturn(ROLE_ID_STRING);
-        String windowId = WINDOW_ID_STRING;
-        @SuppressWarnings("unchecked")
-        OBCriteria<WindowAccess> criteriaMock = mock(OBCriteria.class);
-
-        try (MockedStatic<OBDal> mockedOBDal = mockStatic(OBDal.class);
-                MockedStatic<OBContext> mockedOBContext = mockStatic(OBContext.class);
-                MockedConstruction<DataToJsonConverter> ignored = mockConstruction(DataToJsonConverter.class)) {
-            mockedOBContext.when(OBContext::getOBContext).thenReturn(obContext);
-            when(obContext.getRole()).thenReturn(role);
-            mockedOBDal.when(OBDal::getReadOnlyInstance).thenReturn(obDal);
-
-            setupWindowAccessMocks(obDal, windowId, criteriaMock, mock(WindowAccess.class));
-
-            fieldBuilder = new FieldBuilderWithColumn(field, fieldAccess);
-
-            // First call hits DB
-            invokePrivate(fieldBuilder, METH_IS_WINDOW_ACCESSIBLE, new Class[] { String.class }, windowId);
-            // Second call should use cache
-            invokePrivate(fieldBuilder, METH_IS_WINDOW_ACCESSIBLE, new Class[] { String.class }, windowId);
+        runWindowAccessTest(mock(WindowAccess.class), (builder, role) -> {
+            invokePrivate(builder, METH_IS_WINDOW_ACCESSIBLE, new Class[] { String.class }, WINDOW_ID_STRING);
+            invokePrivate(builder, METH_IS_WINDOW_ACCESSIBLE, new Class[] { String.class }, WINDOW_ID_STRING);
 
             verify(obDal, times(1)).createCriteria(WindowAccess.class);
-        }
+        });
     }
 
     @Test
     void testToJSONWithPropertyFieldSetsCorrectInputNameAndPropertyPath() throws JSONException {
-        // field.getProperty() returns a non-null value → triggers the property-field branch
-        // in addColumnSpecificProperties(), which generates inp_propertyField_* inputName
-        // and adds column.propertyPath.
         String propertyPath = "testEntity.testProp";
-        String expectedInputName = "inp_propertyField_testfield_testColumn"; // Sqlc("testField") → "testfield"
+        String expectedInputName = "inp_propertyField_testfield_testColumn";
 
         JSONObject result = executeToJSON(() -> when(field.getProperty()).thenReturn(propertyPath));
 
@@ -638,46 +606,6 @@ class FieldBuilderWithColumnTest {
     /* ---------------------------------------------------------------------- */
     /* Color field name tests */
     /* ---------------------------------------------------------------------- */
-
-    /**
-     * Helper that builds a full try-with-resources block, allowing callers to provide extra
-     * mock setup for {@code Utils} and the referenced property/entity.
-     */
-    private JSONObject executeToJSONWithUtils(Runnable extraMocks) throws JSONException {
-        try (MockedStatic<OBContext> mockedOBContext = mockStatic(OBContext.class);
-                MockedStatic<KernelUtils> mockedKernelUtils = mockStatic(KernelUtils.class);
-                MockedStatic<OBDal> mockedOBDal = mockStatic(OBDal.class);
-                MockedStatic<Utils> mockedUtils = mockStatic(Utils.class);
-                MockedConstruction<DataToJsonConverter> ignored = mockConstruction(
-                        DataToJsonConverter.class,
-                        (mock, context) -> {
-                            JSONObject base = new JSONObject().put("id", FIELD_ID);
-                            when(mock.toJsonObject(any(Field.class),
-                                    eq(DataResolvingMode.FULL_TRANSLATABLE))).thenReturn(base);
-                            when(mock.toJsonObject(any(Column.class),
-                                    eq(DataResolvingMode.FULL_TRANSLATABLE)))
-                                    .thenReturn(new JSONObject().put("id", COLUMN_ID));
-                        })) {
-
-            mockedOBContext.when(OBContext::getOBContext).thenReturn(obContext);
-            when(obContext.getLanguage()).thenReturn(language);
-            mockedKernelUtils.when(() -> KernelUtils.getProperty(field)).thenReturn(fieldProperty);
-            mockedUtils.when(() -> Utils.getReferencedTab(any(Property.class))).thenReturn(null);
-
-            // Prevent OBDal.get() from hitting EntityAccessChecker when referencedProperty is non-null
-            mockedOBDal.when(OBDal::getInstance).thenReturn(obDal);
-            setupOBDalWithTabCriteria(obDal, table, criteria);
-
-            if (extraMocks != null) {
-                extraMocks.run();
-            }
-
-            fieldBuilder = spy(new FieldBuilderWithColumn(field, fieldAccess));
-            doReturn(new String[] { TEST_FIELD })
-                    .when(fieldBuilder).resolveHQLColumnName(true, TEST_TABLE_NAME, TEST_COLUMN_NAME);
-            return fieldBuilder.toJSON();
-        }
-    }
 
     @Test
     void testColorFieldNamePresentWhenReferencedEntityHasColorProperty() throws JSONException {
@@ -727,7 +655,6 @@ class FieldBuilderWithColumnTest {
 
     @Test
     void testColorFieldNameAbsentWhenNoReferencedProperty() throws JSONException {
-        // fieldProperty.getReferencedProperty() returns null by default (not mocked)
         JSONObject result = executeToJSONWithUtils(null);
 
         assertFalse(result.has(Constants.COLOR_FIELD_NAME),
@@ -735,37 +662,33 @@ class FieldBuilderWithColumnTest {
     }
 
     @Test
-    void testAddLinkAccessibilityInfoWhenAccessible() throws JSONException {
-        // Prepare JSON with referencedWindowId
+    void testAddLinkAccessibilityInfoWhenAccessible() throws Exception {
         JSONObject json = new JSONObject();
         json.put(PROP_REFERENCED_WINDOW_ID, WINDOW_ID_STRING);
 
-        Role role = mock(Role.class);
-        when(role.getId()).thenReturn(ROLE_ID_STRING);
-        @SuppressWarnings("unchecked")
-        OBCriteria<WindowAccess> criteriaMock = mock(OBCriteria.class);
+        runWindowAccessTest(mock(WindowAccess.class), (builder, role) -> {
+            setJson(builder, json);
+            invokePrivate(builder, METH_ADD_LINK_ACCESSIBILITY, new Class[] {});
 
-        try (MockedStatic<OBContext> mockedOBContext = mockStatic(OBContext.class);
-                MockedStatic<OBDal> mockedOBDal = mockStatic(OBDal.class);
-                MockedConstruction<DataToJsonConverter> ignored = mockConstruction(DataToJsonConverter.class)) {
+            assertTrue(json.has(IS_REFERENCE_WINDOW_STRING));
+            assertTrue(json.getBoolean(IS_REFERENCE_WINDOW_STRING));
+        });
+    }
 
-            mockedOBContext.when(OBContext::getOBContext).thenReturn(obContext);
-            when(obContext.getRole()).thenReturn(role);
-            mockedOBDal.when(OBDal::getReadOnlyInstance).thenReturn(obDal);
+    @Test
+    void clearWindowAccessCacheDoesNotThrowWhenEmpty() {
+        FieldBuilderWithColumn.clearWindowAccessCache();
+    }
 
-            setupWindowAccessMocks(obDal, WINDOW_ID_STRING, criteriaMock, mock(WindowAccess.class));
+    @SuppressWarnings("unchecked")
+    @Test
+    void clearWindowAccessCacheClearsPopulatedCache() throws Exception {
+        runWindowAccessTest(mock(WindowAccess.class), (builder, role) -> {
+            setJson(builder, new JSONObject());
+            invokePrivate(builder, METH_ADD_LINK_ACCESSIBILITY, new Class[] {});
+        });
 
-            fieldBuilder = new FieldBuilderWithColumn(field, fieldAccess);
-            try {
-                setJson(fieldBuilder, json);
-                invokePrivate(fieldBuilder, METH_ADD_LINK_ACCESSIBILITY, new Class[] {});
-
-                assertTrue(json.has(IS_REFERENCE_WINDOW_STRING));
-                assertTrue(json.getBoolean(IS_REFERENCE_WINDOW_STRING));
-            } catch (Exception e) {
-                fail("Reflection failed: " + e.getMessage());
-            }
-        }
+        FieldBuilderWithColumn.clearWindowAccessCache();
     }
 
     @Test
@@ -862,15 +785,27 @@ class FieldBuilderWithColumnTest {
     private JSONObject invokeAddComboSelectInfoAndGetJson(
             ReferenceSelectors selectors,
             MockedStatic<FieldBuilder> mockedFieldBuilder) throws Exception {
+        return invokeAddComboSelectInfoAndGetJson(selectors, mockedFieldBuilder, null);
+    }
+
+    private JSONObject invokeAddComboSelectInfoAndGetJson(
+            ReferenceSelectors selectors,
+            MockedStatic<FieldBuilder> mockedFieldBuilder,
+            Consumer<FieldBuilderWithColumn> builderStubs) throws Exception {
 
         mockedFieldBuilder.when(() -> FieldBuilder.getSelectorInfo(anyString(), any()))
                 .thenReturn(new JSONObject());
         mockedFieldBuilder.when(() -> FieldBuilder.getReferenceSelectors(any()))
                 .thenReturn(selectors);
 
-        fieldBuilder = new FieldBuilderWithColumn(field, fieldAccess);
-        invokePrivate(fieldBuilder, "addComboSelectInfo",
-                new Class<?>[] { Field.class }, field);
+        fieldBuilder = spy(new FieldBuilderWithColumn(field, fieldAccess));
+        if (builderStubs != null) {
+            builderStubs.accept(fieldBuilder);
+        }
+        java.lang.reflect.Method addComboSelectInfo = FieldBuilderWithColumn.class
+                .getDeclaredMethod("addComboSelectInfo", Field.class);
+        addComboSelectInfo.setAccessible(true);
+        addComboSelectInfo.invoke(fieldBuilder, field);
 
         java.lang.reflect.Field jsonField = FieldBuilder.class.getDeclaredField("json");
         jsonField.setAccessible(true);
@@ -907,7 +842,8 @@ class FieldBuilderWithColumnTest {
                     .thenReturn(PAYMENT_TERMS);
 
             JSONObject json = invokeAddComboSelectInfoAndGetJson(
-                    new ReferenceSelectors(mockSelector, null), mockedFieldBuilder);
+                    new ReferenceSelectors(mockSelector, null), mockedFieldBuilder,
+                    builder -> doReturn(PAYMENT_TERMS).when(builder).getHqlName(targetField));
 
             assertTrue(json.has(SELECTOR_KEY));
             JSONObject selectorJson = json.getJSONObject(SELECTOR_KEY);

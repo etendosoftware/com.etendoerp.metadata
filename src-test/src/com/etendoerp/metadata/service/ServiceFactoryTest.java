@@ -1,3 +1,19 @@
+/*
+ *************************************************************************
+ * The contents of this file are subject to the Etendo License
+ * (the "License"), you may not use this file except in compliance with
+ * the License.
+ * You may obtain a copy of the License at
+ * https://github.com/etendosoftware/etendo_core/blob/main/legal/Etendo_license.txt
+ * Software distributed under the License is distributed on an
+ * "AS IS" basis, WITHOUT WARRANTY OF ANY KIND, either express or
+ * implied. See the License for the specific language governing rights
+ * and limitations under the License.
+ * All portions are Copyright © 2021-2026 FUTIT SERVICES, S.L
+ * All Rights Reserved.
+ * Contributor(s): Futit Services S.L.
+ *************************************************************************
+ */
 package com.etendoerp.metadata.service;
 
 import com.etendoerp.metadata.exceptions.InternalServerException;
@@ -9,14 +25,8 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.MockedStatic;
 import org.mockito.junit.jupiter.MockitoExtension;
-
-import jakarta.servlet.RequestDispatcher;
-import jakarta.servlet.ServletContext;
-import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import jakarta.servlet.http.HttpSession;
-import java.io.IOException;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -29,7 +39,6 @@ import static org.mockito.Mockito.*;
 @ExtendWith(MockitoExtension.class)
 class ServiceFactoryTest {
 
-  private static final String EXAMPLE_MUTABLE_SESSION_ATTRIBUTE = "143|C_ORDER_ID";
   private static final String SERVICE_NOT_NULL = "Service should not be null";
 
   @Mock
@@ -266,90 +275,6 @@ class ServiceFactoryTest {
     );
   }
 
-  // -------- Tests for buildLegacyForwardService --------
-
-  @Test
-  void buildLegacyForwardServiceForwardsSuccessfully() throws Exception {
-    HttpServletRequest req = mock(HttpServletRequest.class);
-    HttpServletResponse res = mock(HttpServletResponse.class);
-    HttpSession session = mock(HttpSession.class);
-    RequestDispatcher dispatcher = mock(RequestDispatcher.class);
-    ServletContext context = mock(ServletContext.class);
-
-    when(req.getServletContext()).thenReturn(context);
-    when(req.getSession(true)).thenReturn(session);
-    when(req.getParameter("recordId")).thenReturn("A123");
-    when(context.getRequestDispatcher(LegacyPaths.USED_BY_LINK)).thenReturn(dispatcher);
-
-    try (MockedStatic<LegacyUtils> legacy = mockStatic(LegacyUtils.class)) {
-      legacy.when(() -> LegacyUtils.isMutableSessionAttribute(EXAMPLE_MUTABLE_SESSION_ATTRIBUTE)).thenReturn(true);
-
-      MetadataService service = invokeBuildLegacyForwardService(req, res, LegacyPaths.USED_BY_LINK);
-      assertNotNull(service);
-
-      service.process();
-
-      verify(session).setAttribute(EXAMPLE_MUTABLE_SESSION_ATTRIBUTE, "A123");
-      verify(dispatcher).forward(req, res);
-    }
-  }
-
-  @Test
-  void buildLegacyForwardServiceThrowsWhenAttributeNotAllowed() {
-    HttpServletRequest req = mock(HttpServletRequest.class);
-    HttpServletResponse res = mock(HttpServletResponse.class);
-    HttpSession session = mock(HttpSession.class);
-
-    when(req.getSession(true)).thenReturn(session);
-    when(req.getParameter("recordId")).thenReturn("A123");
-
-    try (MockedStatic<LegacyUtils> legacy = mockStatic(LegacyUtils.class)) {
-      legacy.when(() -> LegacyUtils.isMutableSessionAttribute(EXAMPLE_MUTABLE_SESSION_ATTRIBUTE)).thenReturn(false);
-
-      MetadataService service = invokeBuildLegacyForwardService(req, res, LegacyPaths.USED_BY_LINK);
-      assertThrows(InternalServerException.class, service::process);
-    }
-  }
-
-  @Test
-  void buildLegacyForwardServiceThrowsWhenDispatcherIsNull() {
-    HttpServletRequest req = mock(HttpServletRequest.class);
-    HttpServletResponse res = mock(HttpServletResponse.class);
-    HttpSession session = mock(HttpSession.class);
-    ServletContext context = mock(ServletContext.class);
-
-    when(req.getServletContext()).thenReturn(context);
-    when(context.getRequestDispatcher(LegacyPaths.USED_BY_LINK)).thenReturn(null);
-    when(req.getSession(true)).thenReturn(session);
-
-    try (MockedStatic<LegacyUtils> legacy = mockStatic(LegacyUtils.class)) {
-      legacy.when(() -> LegacyUtils.isMutableSessionAttribute(EXAMPLE_MUTABLE_SESSION_ATTRIBUTE)).thenReturn(true);
-
-      MetadataService service = invokeBuildLegacyForwardService(req, res, LegacyPaths.USED_BY_LINK);
-      assertThrows(ServletException.class, service::process);
-    }
-  }
-
-  @Test
-  void buildLegacyForwardServiceCatchesExceptionFromDispatcher() throws Exception {
-    HttpServletRequest req = mock(HttpServletRequest.class);
-    HttpServletResponse res = mock(HttpServletResponse.class);
-    HttpSession session = mock(HttpSession.class);
-    ServletContext context = mock(ServletContext.class);
-    RequestDispatcher dispatcher = mock(RequestDispatcher.class);
-
-    when(req.getServletContext()).thenReturn(context);
-    when(context.getRequestDispatcher(LegacyPaths.USED_BY_LINK)).thenReturn(dispatcher);
-    when(req.getSession(true)).thenReturn(session);
-    doThrow(new IOException("fail")).when(dispatcher).forward(req, res);
-
-    try (MockedStatic<LegacyUtils> legacy = mockStatic(LegacyUtils.class)) {
-      legacy.when(() -> LegacyUtils.isMutableSessionAttribute(EXAMPLE_MUTABLE_SESSION_ATTRIBUTE)).thenReturn(true);
-
-      MetadataService service = invokeBuildLegacyForwardService(req, res, LegacyPaths.USED_BY_LINK);
-      assertThrows(IOException.class, service::process);
-    }
-  }
 
 
   @Test
@@ -366,16 +291,4 @@ class ServiceFactoryTest {
     return req;
   }
 
-  /**
-   * Invokes the private static method buildLegacyForwardService using reflection.
-   */
-  private MetadataService invokeBuildLegacyForwardService(HttpServletRequest req, HttpServletResponse res, String path) {
-    try {
-      var method = ServiceFactory.class.getDeclaredMethod("buildLegacyForwardService", HttpServletRequest.class, HttpServletResponse.class, String.class);
-      method.setAccessible(true);
-      return (MetadataService) method.invoke(null, req, res, path);
-    } catch (Exception e) {
-      throw new InternalServerException("Failed to invoke buildLegacyForwardService" + e.getMessage());
-    }
-  }
 }

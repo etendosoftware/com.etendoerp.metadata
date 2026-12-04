@@ -30,11 +30,11 @@ import static org.mockito.Mockito.when;
 import java.util.ArrayList;
 
 import org.apache.http.HttpStatus;
-import org.junit.Test;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.MockedStatic;
-import org.mockito.junit.MockitoJUnitRunner;
+import org.mockito.junit.jupiter.MockitoExtension;
 import org.openbravo.base.exception.OBSecurityException;
 import org.openbravo.base.model.Entity;
 import org.openbravo.base.model.ModelProvider;
@@ -60,7 +60,7 @@ import org.openbravo.model.ad.datamodel.Table;
  * classic NoteDataSource behaviour.</li>
  * </ul>
  */
-@RunWith(MockitoJUnitRunner.class)
+@ExtendWith(MockitoExtension.class)
 public class NoteServletSecurityTest extends NoteServletTestSupport {
 
     private static final String INVALID_TABLE_MESSAGE = "Invalid table ID";

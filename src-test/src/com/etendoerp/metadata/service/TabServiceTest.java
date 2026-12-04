@@ -25,6 +25,7 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -34,8 +35,8 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
 import org.codehaus.jettison.json.JSONObject;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.openbravo.dal.core.OBContext;
 
 import com.etendoerp.metadata.MetadataTestConstants;
@@ -71,7 +72,7 @@ public class TabServiceTest extends BaseMetadataServiceTest {
      * Initializes the TabService instance used in the tests.
      *
      */
-    @Before
+    @BeforeEach
     public void setUpTabService() {
         tabService = new TabService(mockRequest, mockResponse);
     }
@@ -139,10 +140,12 @@ public class TabServiceTest extends BaseMetadataServiceTest {
      * @throws IOException if an I/O error occurs while invoking the service
      * @throws NotFoundException expected when the tab ID is invalid
      */
-    @Test(expected = NotFoundException.class)
+    @Test
     public void testProcessTabWithInvalidId() throws IOException {
-        when(mockRequest.getPathInfo()).thenReturn(TAB_PATH + INVALID_TAB_ID);
-        tabService.process();
+        assertThrows(NotFoundException.class, () -> {
+            when(mockRequest.getPathInfo()).thenReturn(TAB_PATH + INVALID_TAB_ID);
+            tabService.process();
+        });
     }
 
 
@@ -152,10 +155,12 @@ public class TabServiceTest extends BaseMetadataServiceTest {
      * @throws IOException if an I/O error occurs during processing
      * @throws NotFoundException expected due to missing path information
      */
-    @Test(expected = NotFoundException.class)
+    @Test
     public void testProcessTabWithNullPathInfo() throws IOException {
-        when(mockRequest.getPathInfo()).thenReturn(null);
-        tabService.process();
+        assertThrows(NotFoundException.class, () -> {
+            when(mockRequest.getPathInfo()).thenReturn(null);
+            tabService.process();
+        });
     }
 
 
@@ -165,10 +170,12 @@ public class TabServiceTest extends BaseMetadataServiceTest {
      * @throws IOException if an I/O error occurs during processing
      * @throws NotFoundException expected due to empty path information
      */
-    @Test(expected = NotFoundException.class)
+    @Test
     public void testProcessTabWithEmptyPathInfo() throws IOException {
-        when(mockRequest.getPathInfo()).thenReturn("");
-        tabService.process();
+        assertThrows(NotFoundException.class, () -> {
+            when(mockRequest.getPathInfo()).thenReturn("");
+            tabService.process();
+        });
     }
 
 
@@ -178,10 +185,12 @@ public class TabServiceTest extends BaseMetadataServiceTest {
      * @throws IOException if an I/O error occurs during processing
      * @throws NotFoundException expected due to an unsupported or malformed path
      */
-    @Test(expected = NotFoundException.class)
+    @Test
     public void testProcessTabWithMalformedPath() throws IOException {
-        when(mockRequest.getPathInfo()).thenReturn("/invalid/path");
-        tabService.process();
+        assertThrows(NotFoundException.class, () -> {
+            when(mockRequest.getPathInfo()).thenReturn("/invalid/path");
+            tabService.process();
+        });
     }
 
 

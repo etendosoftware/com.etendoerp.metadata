@@ -27,11 +27,13 @@ import static com.etendoerp.metadata.MetadataTestConstants.ZIP_CODE_12345;
 import static com.etendoerp.metadata.utils.Constants.LOCATION_PATH;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.when;
 
 import java.io.BufferedReader;
@@ -46,12 +48,12 @@ import jakarta.servlet.http.HttpServletResponse;
 
 import org.codehaus.jettison.json.JSONException;
 import org.codehaus.jettison.json.JSONObject;
-import org.junit.Before;
-import org.junit.Test;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.MockedStatic;
-import org.mockito.junit.MockitoJUnitRunner;
+import org.mockito.junit.jupiter.MockitoExtension;
 import org.openbravo.base.exception.OBException;
 import org.openbravo.dal.core.OBContext;
 import org.openbravo.service.json.JsonUtils;
@@ -69,7 +71,7 @@ import com.etendoerp.metadata.utils.Utils;
  * under different conditions, validating both business logic and integration with
  * external services.</p>
  */
-@RunWith(MockitoJUnitRunner.class)
+@ExtendWith(MockitoExtension.class)
 public class LocationMetadataServiceTest extends OBBaseTest {
 
   @Mock
@@ -98,10 +100,10 @@ public class LocationMetadataServiceTest extends OBBaseTest {
    *     or reflection-based field injection fails
    */
   @Override
-  @Before
+  @BeforeEach
   public void setUp() throws Exception {
     super.setUp();
-    when(response.getWriter()).thenReturn(printWriter);
+    lenient().when(response.getWriter()).thenReturn(printWriter);
 
     locationMetadataService = new LocationMetadataService(request, response);
     setLocationService(locationMetadataService, locationService);
@@ -446,13 +448,15 @@ public class LocationMetadataServiceTest extends OBBaseTest {
    * @throws UnprocessableContentException
    *     when address1 field is missing (expected)
    */
-  @Test(expected = UnprocessableContentException.class)
+  @Test
   public void validateLocationDataShouldFailForMissingAddress1() {
-    LocationData invalidData = new LocationData(
-        "", APT_1, ZIP_CODE_12345, SPRINGFIELD, "US", "CA"
-    );
+    assertThrows(UnprocessableContentException.class, () -> {
+      LocationData invalidData = new LocationData(
+          "", APT_1, ZIP_CODE_12345, SPRINGFIELD, "US", "CA"
+      );
 
-    invokePrivateValidateLocationData(invalidData);
+      invokePrivateValidateLocationData(invalidData);
+    });
   }
 
   /**
@@ -465,13 +469,15 @@ public class LocationMetadataServiceTest extends OBBaseTest {
    * @throws UnprocessableContentException
    *     when city field is missing (expected)
    */
-  @Test(expected = UnprocessableContentException.class)
+  @Test
   public void validateLocationDataShouldFailForMissingCity() {
-    LocationData invalidData = new LocationData(
-        ADDRESS_123_MAIN_ST, APT_1, ZIP_CODE_12345, "", "US", "CA"
-    );
+    assertThrows(UnprocessableContentException.class, () -> {
+      LocationData invalidData = new LocationData(
+          ADDRESS_123_MAIN_ST, APT_1, ZIP_CODE_12345, "", "US", "CA"
+      );
 
-    invokePrivateValidateLocationData(invalidData);
+      invokePrivateValidateLocationData(invalidData);
+    });
   }
 
   /**
@@ -484,13 +490,15 @@ public class LocationMetadataServiceTest extends OBBaseTest {
    * @throws UnprocessableContentException
    *     when countryId field is missing (expected)
    */
-  @Test(expected = UnprocessableContentException.class)
+  @Test
   public void validateLocationDataShouldFailForMissingCountry() {
-    LocationData invalidData = new LocationData(
-        ADDRESS_123_MAIN_ST, APT_1, ZIP_CODE_12345, SPRINGFIELD, "", "CA"
-    );
+    assertThrows(UnprocessableContentException.class, () -> {
+      LocationData invalidData = new LocationData(
+          ADDRESS_123_MAIN_ST, APT_1, ZIP_CODE_12345, SPRINGFIELD, "", "CA"
+      );
 
-    invokePrivateValidateLocationData(invalidData);
+      invokePrivateValidateLocationData(invalidData);
+    });
   }
 
   /**

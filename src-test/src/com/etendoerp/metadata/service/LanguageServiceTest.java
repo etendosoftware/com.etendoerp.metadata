@@ -24,8 +24,8 @@ import java.io.IOException;
 import jakarta.servlet.http.HttpServletResponse;
 
 import org.codehaus.jettison.json.JSONObject;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.openbravo.dal.core.OBContext;
 
 /**
@@ -49,7 +49,7 @@ public class LanguageServiceTest extends BaseMetadataServiceTest {
         return ENGLISH_META_PATH;
     }
 
-    @Before
+    @BeforeEach
     public void setUpLanguageService() throws Exception {
         when(mockRequest.getPathInfo()).thenReturn(ENGLISH_META_PATH);
         languageService = new LanguageService(mockRequest, mockResponse);

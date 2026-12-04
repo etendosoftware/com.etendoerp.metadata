@@ -30,16 +30,17 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.util.Enumeration;
 
 import jakarta.servlet.ServletContext;
 
-import org.junit.Before;
-import org.junit.Test;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
-import org.mockito.junit.MockitoJUnitRunner;
+import org.mockito.junit.jupiter.MockitoExtension;
 import org.openbravo.test.base.OBBaseTest;
 
 /**
@@ -57,13 +58,13 @@ import org.openbravo.test.base.OBBaseTest;
  * testing of session behavior without reliance on a full servlet container.</p>
  *
  * <p>Each test method is designed to be independent, ensuring that the state is reset
- * before each test execution. This is achieved through the use of the @Before setup
+ * before each test execution. This is achieved through the use of the @BeforeEach setup
  * method which initializes a fresh instance of LegacyHttpSessionAdapter for each test.</p>
  *
  * <p>Tests are annotated with @Test and utilize assertions to validate expected outcomes.
  * Exception handling is also tested to ensure proper error conditions are met.</p>
  */
-@RunWith(MockitoJUnitRunner.class)
+@ExtendWith(MockitoExtension.class)
 @SuppressWarnings("java:S1448")
 public class LegacyHttpSessionAdapterTest extends OBBaseTest {
 
@@ -87,7 +88,7 @@ public class LegacyHttpSessionAdapterTest extends OBBaseTest {
    *     if session initialization fails or parent setup encounters issues
    */
   @Override
-  @Before
+  @BeforeEach
   public void setUp() throws Exception {
     super.setUp();
     sessionId = "test-session-id";
@@ -418,10 +419,12 @@ public class LegacyHttpSessionAdapterTest extends OBBaseTest {
    * @throws IllegalStateException
    *     when accessing creation time on invalidated session (expected)
    */
-  @Test(expected = IllegalStateException.class)
+  @Test
   public void getCreationTimeAfterInvalidateShouldThrowException() {
-    session.invalidate();
-    session.getCreationTime();
+    assertThrows(IllegalStateException.class, () -> {
+      session.invalidate();
+      session.getCreationTime();
+    });
   }
 
   /**
@@ -434,10 +437,12 @@ public class LegacyHttpSessionAdapterTest extends OBBaseTest {
    * @throws IllegalStateException
    *     when accessing last accessed time on invalidated session (expected)
    */
-  @Test(expected = IllegalStateException.class)
+  @Test
   public void getLastAccessedTimeAfterInvalidateShouldThrowException() {
-    session.invalidate();
-    session.getLastAccessedTime();
+    assertThrows(IllegalStateException.class, () -> {
+      session.invalidate();
+      session.getLastAccessedTime();
+    });
   }
 
   /**
@@ -450,10 +455,12 @@ public class LegacyHttpSessionAdapterTest extends OBBaseTest {
    * @throws IllegalStateException
    *     when setting max inactive interval on invalidated session (expected)
    */
-  @Test(expected = IllegalStateException.class)
+  @Test
   public void setMaxInactiveIntervalAfterInvalidateShouldThrowException() {
-    session.invalidate();
-    session.setMaxInactiveInterval(3600);
+    assertThrows(IllegalStateException.class, () -> {
+      session.invalidate();
+      session.setMaxInactiveInterval(3600);
+    });
   }
 
   /**
@@ -466,10 +473,12 @@ public class LegacyHttpSessionAdapterTest extends OBBaseTest {
    * @throws IllegalStateException
    *     when getting max inactive interval on invalidated session (expected)
    */
-  @Test(expected = IllegalStateException.class)
+  @Test
   public void getMaxInactiveIntervalAfterInvalidateShouldThrowException() {
-    session.invalidate();
-    session.getMaxInactiveInterval();
+    assertThrows(IllegalStateException.class, () -> {
+      session.invalidate();
+      session.getMaxInactiveInterval();
+    });
   }
 
   /**
@@ -482,10 +491,12 @@ public class LegacyHttpSessionAdapterTest extends OBBaseTest {
    * @throws IllegalStateException
    *     when getting attributes on invalidated session (expected)
    */
-  @Test(expected = IllegalStateException.class)
+  @Test
   public void getAttributeAfterInvalidateShouldThrowException() {
-    session.invalidate();
-    session.getAttribute("test");
+    assertThrows(IllegalStateException.class, () -> {
+      session.invalidate();
+      session.getAttribute("test");
+    });
   }
 
   /**
@@ -498,10 +509,12 @@ public class LegacyHttpSessionAdapterTest extends OBBaseTest {
    * @throws IllegalStateException
    *     when setting attributes on invalidated session (expected)
    */
-  @Test(expected = IllegalStateException.class)
+  @Test
   public void setAttributeAfterInvalidateShouldThrowException() {
-    session.invalidate();
-    session.setAttribute("test", VALUE);
+    assertThrows(IllegalStateException.class, () -> {
+      session.invalidate();
+      session.setAttribute("test", VALUE);
+    });
   }
 
   /**
@@ -514,10 +527,12 @@ public class LegacyHttpSessionAdapterTest extends OBBaseTest {
    * @throws IllegalStateException
    *     when removing attributes on invalidated session (expected)
    */
-  @Test(expected = IllegalStateException.class)
+  @Test
   public void removeAttributeAfterInvalidateShouldThrowException() {
-    session.invalidate();
-    session.removeAttribute("test");
+    assertThrows(IllegalStateException.class, () -> {
+      session.invalidate();
+      session.removeAttribute("test");
+    });
   }
 
   /**
@@ -530,10 +545,12 @@ public class LegacyHttpSessionAdapterTest extends OBBaseTest {
    * @throws IllegalStateException
    *     when getting attribute names on invalidated session (expected)
    */
-  @Test(expected = IllegalStateException.class)
+  @Test
   public void getAttributeNamesAfterInvalidateShouldThrowException() {
-    session.invalidate();
-    session.getAttributeNames();
+    assertThrows(IllegalStateException.class, () -> {
+      session.invalidate();
+      session.getAttributeNames();
+    });
   }
 
   /**
@@ -546,10 +563,12 @@ public class LegacyHttpSessionAdapterTest extends OBBaseTest {
    * @throws IllegalStateException
    *     when getting value names on invalidated session (expected)
    */
-  @Test(expected = IllegalStateException.class)
+  @Test
   public void getValueNamesAfterInvalidateShouldThrowException() {
-    session.invalidate();
-    session.getValueNames();
+    assertThrows(IllegalStateException.class, () -> {
+      session.invalidate();
+      session.getValueNames();
+    });
   }
 
   /**
@@ -562,10 +581,12 @@ public class LegacyHttpSessionAdapterTest extends OBBaseTest {
    * @throws IllegalStateException
    *     when checking isNew on invalidated session (expected)
    */
-  @Test(expected = IllegalStateException.class)
+  @Test
   public void isNewAfterInvalidateShouldThrowException() {
-    session.invalidate();
-    session.isNew();
+    assertThrows(IllegalStateException.class, () -> {
+      session.invalidate();
+      session.isNew();
+    });
   }
 
   /**
@@ -578,10 +599,12 @@ public class LegacyHttpSessionAdapterTest extends OBBaseTest {
    * @throws IllegalStateException
    *     when invalidating an already invalidated session (expected)
    */
-  @Test(expected = IllegalStateException.class)
+  @Test
   public void doubleInvalidateShouldThrowException() {
-    session.invalidate();
-    session.invalidate();
+    assertThrows(IllegalStateException.class, () -> {
+      session.invalidate();
+      session.invalidate();
+    });
   }
 
   /**

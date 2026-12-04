@@ -25,10 +25,10 @@ import java.util.ArrayList;
 import java.util.List;
 
 import org.apache.http.HttpStatus;
-import org.junit.Test;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.MockedStatic;
-import org.mockito.junit.MockitoJUnitRunner;
+import org.mockito.junit.jupiter.MockitoExtension;
 import org.openbravo.base.exception.OBException;
 import org.openbravo.client.application.Note;
 import org.openbravo.dal.core.OBContext;
@@ -43,7 +43,7 @@ import org.openbravo.model.ad.datamodel.Table;
  * extractNoteIdFromPath edge cases, deleteNote exception, and
  * canDeleteNote exception path.
  */
-@RunWith(MockitoJUnitRunner.class)
+@ExtendWith(MockitoExtension.class)
 public class NoteServletCoverageTest extends NoteServletTestSupport {
 
     private static final String ERROR_PROCESSING_REQUEST = "Error processing request";

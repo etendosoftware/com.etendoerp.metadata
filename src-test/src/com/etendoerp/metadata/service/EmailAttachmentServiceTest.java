@@ -29,8 +29,8 @@ import java.util.List;
 import jakarta.servlet.ServletException;
 
 import org.codehaus.jettison.json.JSONObject;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.openbravo.dal.service.OBDal;
 import org.openbravo.model.ad.ui.Tab;
 
@@ -48,7 +48,7 @@ public class EmailAttachmentServiceTest extends BaseMetadataServiceTest {
         return MetadataTestConstants.EMAIL_CONFIG_PATH + "/attachments";
     }
 
-    @Before
+    @BeforeEach
     public void setUpService() {
         emailAttachmentService = new EmailAttachmentService(mockRequest, mockResponse);
     }

@@ -31,22 +31,24 @@ import static com.etendoerp.metadata.MetadataTestConstants.TEST_LOCATION;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.when;
 
 import java.util.Map;
 
-import org.junit.Before;
-import org.junit.Test;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.MockedStatic;
-import org.mockito.junit.MockitoJUnitRunner;
+import org.mockito.junit.jupiter.MockitoExtension;
 import org.openbravo.base.exception.OBException;
 import org.openbravo.base.provider.OBProvider;
 import org.openbravo.dal.core.OBContext;
@@ -66,7 +68,7 @@ import com.etendoerp.metadata.service.LocationService.LocationData;
  * This class includes tests for various scenarios including successful creation, error handling,
  * and identifier building.
  */
-@RunWith(MockitoJUnitRunner.class)
+@ExtendWith(MockitoExtension.class)
 public class LocationServiceTest extends OBBaseTest {
 
     @Mock
@@ -101,7 +103,7 @@ public class LocationServiceTest extends OBBaseTest {
      * @throws Exception if parent setUp() fails or mock configuration encounters issues
      */
     @Override
-    @Before
+    @BeforeEach
     public void setUp() throws Exception {
         super.setUp();
         locationService = new LocationService();
@@ -115,12 +117,12 @@ public class LocationServiceTest extends OBBaseTest {
             REGION_ID_HYPHEN
         );
         
-        when(obProvider.get(Location.class)).thenReturn(location);
-        when(obContext.getUser()).thenReturn(user);
-        when(obDal.get(Country.class, COUNTRY_ID_HYPHEN)).thenReturn(country);
-        when(obDal.get(Region.class, REGION_ID_HYPHEN)).thenReturn(region);
-        when(country.getName()).thenReturn("United States");
-        when(region.getName()).thenReturn("California");
+        lenient().when(obProvider.get(Location.class)).thenReturn(location);
+        lenient().when(obContext.getUser()).thenReturn(user);
+        lenient().when(obDal.get(Country.class, COUNTRY_ID_HYPHEN)).thenReturn(country);
+        lenient().when(obDal.get(Region.class, REGION_ID_HYPHEN)).thenReturn(region);
+        lenient().when(country.getName()).thenReturn("United States");
+        lenient().when(region.getName()).thenReturn("California");
     }
 
     /**
@@ -248,73 +250,79 @@ public class LocationServiceTest extends OBBaseTest {
      * Test to ensure that the createLocation method handles null values correctly,
      * particularly for country and region.
      */
-    @Test(expected = OBException.class)
+    @Test
     public void createLocationShouldThrowExceptionWhenCountryNotFound() {
-        try (MockedStatic<SequenceIdData> sequenceIdMock = mockStatic(SequenceIdData.class);
-             MockedStatic<OBProvider> providerMock = mockStatic(OBProvider.class);
-             MockedStatic<OBContext> contextMock = mockStatic(OBContext.class);
-             MockedStatic<OBDal> dalMock = mockStatic(OBDal.class);
-             MockedStatic<OBMessageUtils> messageUtilsMock = mockStatic(OBMessageUtils.class)) {
+        assertThrows(OBException.class, () -> {
+            try (MockedStatic<SequenceIdData> sequenceIdMock = mockStatic(SequenceIdData.class);
+                 MockedStatic<OBProvider> providerMock = mockStatic(OBProvider.class);
+                 MockedStatic<OBContext> contextMock = mockStatic(OBContext.class);
+                 MockedStatic<OBDal> dalMock = mockStatic(OBDal.class);
+                 MockedStatic<OBMessageUtils> messageUtilsMock = mockStatic(OBMessageUtils.class)) {
             
-            sequenceIdMock.when(SequenceIdData::getUUID).thenReturn(TEST_ID);
-            providerMock.when(OBProvider::getInstance).thenReturn(obProvider);
-            contextMock.when(OBContext::getOBContext).thenReturn(obContext);
-            dalMock.when(OBDal::getInstance).thenReturn(obDal);
-            messageUtilsMock.when(() -> OBMessageUtils.messageBD("ETMETA_CountryNotFound"))
-                .thenReturn("Country not found");
+                sequenceIdMock.when(SequenceIdData::getUUID).thenReturn(TEST_ID);
+                providerMock.when(OBProvider::getInstance).thenReturn(obProvider);
+                contextMock.when(OBContext::getOBContext).thenReturn(obContext);
+                dalMock.when(OBDal::getInstance).thenReturn(obDal);
+                messageUtilsMock.when(() -> OBMessageUtils.messageBD("ETMETA_CountryNotFound"))
+                    .thenReturn("Country not found");
             
-            when(obDal.get(Country.class, COUNTRY_ID_HYPHEN)).thenReturn(null);
+                lenient().when(obDal.get(Country.class, COUNTRY_ID_HYPHEN)).thenReturn(null);
             
-            locationService.createLocation(locationData);
-        }
+                locationService.createLocation(locationData);
+            }
+        });
     }
 
     /**
      * Test to ensure that the createLocation method throws an exception when the region is not found.
      */
-    @Test(expected = OBException.class)
+    @Test
     public void createLocationShouldThrowExceptionWhenRegionNotFound() {
-        try (MockedStatic<SequenceIdData> sequenceIdMock = mockStatic(SequenceIdData.class);
-             MockedStatic<OBProvider> providerMock = mockStatic(OBProvider.class);
-             MockedStatic<OBContext> contextMock = mockStatic(OBContext.class);
-             MockedStatic<OBDal> dalMock = mockStatic(OBDal.class);
-             MockedStatic<OBMessageUtils> messageUtilsMock = mockStatic(OBMessageUtils.class)) {
+        assertThrows(OBException.class, () -> {
+            try (MockedStatic<SequenceIdData> sequenceIdMock = mockStatic(SequenceIdData.class);
+                 MockedStatic<OBProvider> providerMock = mockStatic(OBProvider.class);
+                 MockedStatic<OBContext> contextMock = mockStatic(OBContext.class);
+                 MockedStatic<OBDal> dalMock = mockStatic(OBDal.class);
+                 MockedStatic<OBMessageUtils> messageUtilsMock = mockStatic(OBMessageUtils.class)) {
             
-            sequenceIdMock.when(SequenceIdData::getUUID).thenReturn(TEST_ID);
-            providerMock.when(OBProvider::getInstance).thenReturn(obProvider);
-            contextMock.when(OBContext::getOBContext).thenReturn(obContext);
-            dalMock.when(OBDal::getInstance).thenReturn(obDal);
-            messageUtilsMock.when(() -> OBMessageUtils.messageBD("ETMETA_RegionNotFound"))
-                .thenReturn("Region not found");
+                sequenceIdMock.when(SequenceIdData::getUUID).thenReturn(TEST_ID);
+                providerMock.when(OBProvider::getInstance).thenReturn(obProvider);
+                contextMock.when(OBContext::getOBContext).thenReturn(obContext);
+                dalMock.when(OBDal::getInstance).thenReturn(obDal);
+                messageUtilsMock.when(() -> OBMessageUtils.messageBD("ETMETA_RegionNotFound"))
+                    .thenReturn("Region not found");
             
-            when(obDal.get(Region.class, REGION_ID_HYPHEN)).thenReturn(null);
+                lenient().when(obDal.get(Region.class, REGION_ID_HYPHEN)).thenReturn(null);
             
-            locationService.createLocation(locationData);
-        }
+                locationService.createLocation(locationData);
+            }
+        });
     }
 
     /**
      * Test to ensure that the createLocation method throws an exception when saving fails.
      */
-    @Test(expected = OBException.class)
+    @Test
     public void createLocationShouldThrowExceptionWhenSaveFails() {
-        try (MockedStatic<SequenceIdData> sequenceIdMock = mockStatic(SequenceIdData.class);
-             MockedStatic<OBProvider> providerMock = mockStatic(OBProvider.class);
-             MockedStatic<OBContext> contextMock = mockStatic(OBContext.class);
-             MockedStatic<OBDal> dalMock = mockStatic(OBDal.class);
-             MockedStatic<OBMessageUtils> messageUtilsMock = mockStatic(OBMessageUtils.class)) {
+        assertThrows(OBException.class, () -> {
+            try (MockedStatic<SequenceIdData> sequenceIdMock = mockStatic(SequenceIdData.class);
+                 MockedStatic<OBProvider> providerMock = mockStatic(OBProvider.class);
+                 MockedStatic<OBContext> contextMock = mockStatic(OBContext.class);
+                 MockedStatic<OBDal> dalMock = mockStatic(OBDal.class);
+                 MockedStatic<OBMessageUtils> messageUtilsMock = mockStatic(OBMessageUtils.class)) {
             
-            sequenceIdMock.when(SequenceIdData::getUUID).thenReturn(TEST_ID);
-            providerMock.when(OBProvider::getInstance).thenReturn(obProvider);
-            contextMock.when(OBContext::getOBContext).thenReturn(obContext);
-            dalMock.when(OBDal::getInstance).thenReturn(obDal);
-            messageUtilsMock.when(() -> OBMessageUtils.messageBD("ETMETA_LocationSaveError"))
-                .thenReturn("Location save error");
+                sequenceIdMock.when(SequenceIdData::getUUID).thenReturn(TEST_ID);
+                providerMock.when(OBProvider::getInstance).thenReturn(obProvider);
+                contextMock.when(OBContext::getOBContext).thenReturn(obContext);
+                dalMock.when(OBDal::getInstance).thenReturn(obDal);
+                messageUtilsMock.when(() -> OBMessageUtils.messageBD("ETMETA_LocationSaveError"))
+                    .thenReturn("Location save error");
             
-            doThrow(new RuntimeException("Database error")).when(obDal).save(location);
+                doThrow(new RuntimeException("Database error")).when(obDal).save(location);
             
-            locationService.createLocation(locationData);
-        }
+                locationService.createLocation(locationData);
+            }
+        });
     }
 
     /**
