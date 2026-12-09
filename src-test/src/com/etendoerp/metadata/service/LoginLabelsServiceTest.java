@@ -138,6 +138,53 @@ class LoginLabelsServiceTest {
     }
 
     /**
+     * The message of the language, whose key has the language code after the prefix, replaces the base text and is
+     * answered under the base key.
+     */
+    @Test
+    @SuppressWarnings("unchecked")
+    void readLabelsAnswersTheMessageOfTheLanguageUnderTheBaseKey() {
+        List<Message> baseMessages = List.of(message(TITLE_KEY, "Sign in"), message(SUBTITLE_KEY, "Welcome"));
+        List<Message> ownMessages = List.of(message("ETMETA_ES_login_title", "Iniciar sesión"),
+                message("ETMETA_ES_forms_secret", "Oculto"));
+        OBQuery<Message> baseQuery = mock(OBQuery.class);
+        when(baseQuery.list()).thenReturn(baseMessages);
+        OBQuery<Message> ownQuery = mock(OBQuery.class);
+        when(ownQuery.list()).thenReturn(ownMessages);
+        when(dal.createQuery(eq(Message.class), anyString())).thenReturn(baseQuery, ownQuery);
+        stubQuery(MessageTrl.class, List.of());
+
+        Map<String, String> labels = LoginLabelsService.readLabels("es_ES");
+
+        assertEquals(Map.of(TITLE_KEY, "Iniciar sesión", SUBTITLE_KEY, "Welcome"), labels);
+    }
+
+    /**
+     * English has no messages of its own: only the base ones are read.
+     */
+    @Test
+    void readLabelsReadsOnlyTheBaseMessagesInEnglish() {
+        OBQuery<Message> baseQuery = stubQuery(Message.class, List.of(message(TITLE_KEY, "Sign in")));
+        stubQuery(MessageTrl.class, List.of());
+
+        LoginLabelsService.readLabels("en_US");
+
+        verify(baseQuery).setNamedParameter("prefix", LoginLabelsService.LOGIN_KEY_PREFIX + "%");
+        verify(dal, org.mockito.Mockito.times(1)).createQuery(eq(Message.class), anyString());
+    }
+
+    /**
+     * The prefix of the messages of a language has the language code in upper case.
+     */
+    @Test
+    void languagePrefixHasTheLanguageCode() {
+        assertEquals("ETMETA_ES_", LoginLabelsService.languagePrefix("es_ES"));
+        assertEquals("ETMETA_FR_", LoginLabelsService.languagePrefix("fr_FR"));
+        assertEquals(null, LoginLabelsService.languagePrefix("en_US"));
+        assertEquals(null, LoginLabelsService.languagePrefix(""));
+    }
+
+    /**
      * The query pattern lets any character stand for the underscore, so the keys that only look like the prefix
      * are discarded.
      */

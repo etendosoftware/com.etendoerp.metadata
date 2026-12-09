@@ -42,12 +42,19 @@ import com.etendoerp.metadata.utils.Utils;
  * <p>
  * Only the messages whose search key starts with {@link #LOGIN_KEY_PREFIX} are answered, so the rest of the
  * messages are not readable without a session. The body is {@code {"language": "es_ES"}}; a missing, unknown or
- * inactive language gives the texts in {@link #DEFAULT_LANGUAGE}. A message without translation to the language
- * is answered in its base text, as {@code meta/labels} does.
+ * inactive language gives the texts in {@link #DEFAULT_LANGUAGE}. The text of a key comes from, in this order: its
+ * base message, its translation to the language (Classic translation modules) and the message of the language,
+ * whose search key has the language code after the prefix ({@code ETMETA_ES_login_title} for
+ * {@code ETMETA_login_title} in {@code es_ES}). A message without a text for the language is answered in its base
+ * text, as {@code meta/labels} does. The answer always uses the base search keys.
  */
 public class LoginLabelsService extends MetadataService {
     /** Search key prefix of the messages of the login screen (the interface texts {@code login.*}). */
     static final String LOGIN_KEY_PREFIX = "ETMETA_login_";
+    /** Search key prefix of the interface messages; the language code goes after it for a language other than English. */
+    static final String MESSAGE_PREFIX = "ETMETA_";
+    /** Language code whose texts are the base messages. */
+    static final String BASE_LANGUAGE_CODE = "EN";
     static final String LANGUAGE = "language";
     static final String DEFAULT_LANGUAGE = "en_US";
 
@@ -116,7 +123,34 @@ public class LoginLabelsService extends MetadataService {
         for (MessageTrl translation : translations.list()) {
             addLoginLabel(labels, translation.getMessage().getSearchKey(), translation.getMessageText());
         }
+
+        String languagePrefix = languagePrefix(language);
+        if (languagePrefix != null) {
+            OBQuery<Message> ownMessages = OBDal.getInstance().createQuery(Message.class, "searchKey like :prefix");
+            ownMessages.setNamedParameter("prefix", languagePrefix + "login_%");
+            for (Message message : ownMessages.list()) {
+                String key = message.getSearchKey();
+                if (key != null && key.startsWith(languagePrefix + "login_")) {
+                    addLoginLabel(labels, MESSAGE_PREFIX + key.substring(languagePrefix.length()),
+                            message.getMessageText());
+                }
+            }
+        }
         return labels;
+    }
+
+    /**
+     * Gives the prefix of the search keys of the messages of a language: {@code ETMETA_ES_} for {@code es_ES}.
+     *
+     * @param language the code of the language
+     * @return the prefix, or null for English, whose texts are the base messages
+     */
+    static String languagePrefix(String language) {
+        String code = StringUtils.substringBefore(StringUtils.defaultString(language), "_").toUpperCase();
+        if (StringUtils.isBlank(code) || BASE_LANGUAGE_CODE.equals(code)) {
+            return null;
+        }
+        return MESSAGE_PREFIX + code + "_";
     }
 
     /**
