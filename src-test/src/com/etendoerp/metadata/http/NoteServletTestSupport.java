@@ -200,7 +200,11 @@ public abstract class NoteServletTestSupport extends OBBaseTest {
     protected void setupNoteForDelete(User creator) {
         when(mockDal.get(Note.class, TEST_NOTE_ID)).thenReturn(mockNote);
         when(mockNote.getTable()).thenReturn(mockTable);
-        when(mockNote.getCreatedBy()).thenReturn(creator);
+        // A mock already returns null: stubbing a null creator would be unused when the flow stops
+        // before the creator check, and MockitoExtension fails a test that leaves a stubbing unused
+        if (creator != null) {
+            when(mockNote.getCreatedBy()).thenReturn(creator);
+        }
     }
 
     /**
