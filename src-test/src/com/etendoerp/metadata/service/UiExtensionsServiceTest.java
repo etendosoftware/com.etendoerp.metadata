@@ -75,6 +75,8 @@ class UiExtensionsServiceTest {
     private static final String MAIN_JS = "main.js";
     private static final String OTHER_JS = "other.js";
     private static final String MAIN_CODE = "OB.ACME = {};";
+    private static final String MAIN_CSS = "main.css";
+    private static final String MAIN_STYLE = ".acme-box { padding: 1rem; }";
     private static final String VERSION = "1.0.0";
 
     @TempDir
@@ -157,6 +159,22 @@ class UiExtensionsServiceTest {
     private void deployManifest(String javaPackage, String... files) throws IOException {
         deploy(javaPackage, UiExtensionsService.MANIFEST,
             new JSONObject().put(UiExtensionsService.FILES, new JSONArray(Arrays.asList(files))).toString());
+    }
+
+    /**
+     * Deploys a manifest listing the given scripts and style sheets.
+     *
+     * @param javaPackage the module package
+     * @param files       the declared scripts
+     * @param styles      the declared style sheets
+     * @throws IOException if the manifest cannot be written
+     */
+    private void deployManifestWithStyles(String javaPackage, List<String> files, List<String> styles)
+        throws IOException {
+        deploy(javaPackage, UiExtensionsService.MANIFEST, new JSONObject()
+            .put(UiExtensionsService.FILES, new JSONArray(files))
+            .put(UiExtensionsService.STYLES, new JSONArray(styles))
+            .toString());
     }
 
     private static Module module(String javaPackage, boolean active) {
@@ -246,6 +264,52 @@ class UiExtensionsServiceTest {
 
         assertEquals(1, files.length());
         assertEquals(MAIN_JS, files.getJSONObject(0).getString(UiExtensionsService.PATH));
+    }
+
+    /**
+     * The style sheets a manifest declares are answered inline like the scripts; invalid names and missing files
+     * are skipped, and a manifest without styles answers an empty list.
+     *
+     * @throws Exception if the service fails or the response cannot be parsed
+     */
+    @Test
+    void servesTheDeclaredStyleSheets() throws Exception {
+        deployManifestWithStyles(MODULE_PACKAGE, List.of(MAIN_JS),
+            List.of("../x.css", "theme.js", "missing.css", MAIN_CSS));
+        deploy(MODULE_PACKAGE, MAIN_JS, MAIN_CODE);
+        deploy(MODULE_PACKAGE, MAIN_CSS, MAIN_STYLE);
+        deployManifest(CORE_PACKAGE, MAIN_JS);
+        deploy(CORE_PACKAGE, MAIN_JS, MAIN_CODE);
+        installModules(module(CORE_PACKAGE, true), module(MODULE_PACKAGE, true));
+
+        JSONArray modules = serveModules();
+
+        assertEquals(0, modules.getJSONObject(0).getJSONArray(UiExtensionsService.STYLES).length());
+        JSONArray styles = modules.getJSONObject(1).getJSONArray(UiExtensionsService.STYLES);
+        assertEquals(1, styles.length());
+        assertEquals(MAIN_CSS, styles.getJSONObject(0).getString(UiExtensionsService.PATH));
+        assertEquals(MAIN_STYLE, styles.getJSONObject(0).getString(UiExtensionsService.CODE));
+    }
+
+    /**
+     * Deploying a changed style sheet changes the ETag.
+     *
+     * @throws Exception if the service fails or the file cannot be written
+     */
+    @Test
+    void changesTheETagWhenAStyleSheetChanges() throws Exception {
+        deployManifestWithStyles(MODULE_PACKAGE, List.of(MAIN_JS), List.of(MAIN_CSS));
+        deploy(MODULE_PACKAGE, MAIN_JS, MAIN_CODE);
+        Path style = deploy(MODULE_PACKAGE, MAIN_CSS, MAIN_STYLE);
+        installModules(module(MODULE_PACKAGE, true));
+        UiExtensionsService service = new UiExtensionsService(request, response);
+        List<UiExtensionsService.ModuleExtensions> extensions = service.collect(context,
+            kernel.getModulesOrderedByDependency());
+        String before = service.fingerprint(context, extensions);
+
+        Files.writeString(style, MAIN_STYLE + " .acme-row { margin: 0; }", StandardCharsets.UTF_8);
+
+        assertNotEquals(before, service.fingerprint(context, extensions));
     }
 
     /**

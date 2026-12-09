@@ -47,8 +47,9 @@ import com.etendoerp.metadata.utils.Constants;
  * Serves the New UI extension scripts that each module delivers in its own {@code web} folder.
  *
  * <p>A module opts in with {@code web/<javaPackage>/newui/manifest.json}:
- * <pre>{"apiVersion": 1, "files": ["my-process.js"]}</pre>
- * The listed files live next to the manifest. They are deployed with the module like any other Classic web
+ * <pre>{"apiVersion": 1, "files": ["my-process.js"], "styles": ["my-process.css"]}</pre>
+ * The listed files live next to the manifest: {@code files} are scripts, {@code styles} the style sheets their
+ * components need (optional). They are deployed with the module like any other Classic web
  * resource, so the New UI receives them without a rebuild of its own image.
  *
  * <p>The response lists the active modules that have a valid manifest, in the same dependency order Classic uses
@@ -57,7 +58,7 @@ import com.etendoerp.metadata.utils.Constants;
  * skipped: one broken module never breaks the response.
  *
  * <p>The response carries an ETag built from the deployed files (module version, path, size and modification
- * time of every manifest and script), without reading the scripts. A page reload revalidates it and gets a
+ * time of every manifest, script and style sheet), without reading them. A page reload revalidates it and gets a
  * {@code 304} while nothing changed; deploying a changed file (e.g. with {@code smartbuild}) changes the ETag, so
  * the next reload downloads the new code.
  */
@@ -68,6 +69,7 @@ public class UiExtensionsService extends MetadataService {
     static final String EXTENSIONS_FOLDER = "/newui/";
     static final String API_VERSION = "apiVersion";
     static final String FILES = "files";
+    static final String STYLES = "styles";
     static final String MODULES = "modules";
     static final String JAVA_PACKAGE = "javaPackage";
     static final String VERSION = "version";
@@ -78,6 +80,8 @@ public class UiExtensionsService extends MetadataService {
 
     /** Relative file names only: no parent references, no absolute paths, no backslashes. */
     private static final Pattern SAFE_FILE = Pattern.compile("^(?!.*\\.\\.)[A-Za-z0-9_\\-][A-Za-z0-9_\\-./]*\\.js$");
+    /** The same rule for the style sheets a manifest declares ({@code styles}). */
+    private static final Pattern SAFE_STYLE = Pattern.compile("^(?!.*\\.\\.)[A-Za-z0-9_\\-][A-Za-z0-9_\\-./]*\\.css$");
 
     /**
      * A module with a manifest: what is needed to fingerprint it and, if required, to build its response. The
@@ -89,12 +93,14 @@ public class UiExtensionsService extends MetadataService {
         final String base;
         final JSONObject manifest;
         final List<String> files;
+        final List<String> styles;
 
-        ModuleExtensions(Module module, String base, JSONObject manifest, List<String> files) {
+        ModuleExtensions(Module module, String base, JSONObject manifest, List<String> files, List<String> styles) {
             this.module = module;
             this.base = base;
             this.manifest = manifest;
             this.files = files;
+            this.styles = styles;
         }
     }
 
@@ -177,20 +183,33 @@ public class UiExtensionsService extends MetadataService {
     private ModuleExtensions toModuleExtensions(Module module, String base, String manifestText) {
         try {
             JSONObject manifest = new JSONObject(manifestText);
-            return new ModuleExtensions(module, base, manifest, declaredFiles(module, manifest));
+            return new ModuleExtensions(module, base, manifest, declared(module, manifest, FILES, SAFE_FILE),
+                declared(module, manifest, STYLES, SAFE_STYLE));
         } catch (JSONException e) {
             logger.warn("Ignoring the New UI extensions of module {}: invalid {} ({})", module.getJavaPackage(),
                 MANIFEST, e.getMessage());
-            return new ModuleExtensions(module, base, null, Collections.emptyList());
+            return new ModuleExtensions(module, base, null, Collections.emptyList(), Collections.emptyList());
         }
     }
 
-    private List<String> declaredFiles(Module module, JSONObject manifest) throws JSONException {
+    /**
+     * The file names a manifest declares under a key ({@code files} for scripts, {@code styles} for style sheets),
+     * keeping only the safe ones.
+     *
+     * @param module   the module, for the log
+     * @param manifest the parsed manifest
+     * @param key      the manifest key
+     * @param safeName the rule a valid name matches
+     * @return the valid names, in declaration order
+     * @throws JSONException if an entry is not a string
+     */
+    private List<String> declared(Module module, JSONObject manifest, String key, Pattern safeName)
+        throws JSONException {
         List<String> files = new ArrayList<>();
-        JSONArray declared = manifest.optJSONArray(FILES);
+        JSONArray declared = manifest.optJSONArray(key);
         for (int i = 0; declared != null && i < declared.length(); i++) {
             String file = declared.getString(i);
-            if (SAFE_FILE.matcher(file).matches()) {
+            if (safeName.matcher(file).matches()) {
                 files.add(file);
             } else {
                 logger.warn("Ignoring New UI extension file '{}' of module {}: invalid name", file,
@@ -202,7 +221,7 @@ public class UiExtensionsService extends MetadataService {
 
     /**
      * Describes the deployed files without reading the scripts: module, version, and path, size and modification
-     * time of each manifest and script. Any deployment that changes a file changes this text.
+     * time of each manifest, script and style sheet. Any deployment that changes a file changes this text.
      *
      * @param context    the servlet context the module web folders are deployed in
      * @param extensions the modules that have a manifest
@@ -215,6 +234,9 @@ public class UiExtensionsService extends MetadataService {
             appendFileStamp(sb, context, ext.base + MANIFEST);
             for (String file : ext.files) {
                 appendFileStamp(sb, context, ext.base + file);
+            }
+            for (String style : ext.styles) {
+                appendFileStamp(sb, context, ext.base + style);
             }
             sb.append('\n');
         }
@@ -234,7 +256,8 @@ public class UiExtensionsService extends MetadataService {
     }
 
     /**
-     * Builds the response with the code of every declared script of the modules whose manifest is valid.
+     * Builds the response with the code of every declared script and style sheet of the modules whose manifest is
+     * valid.
      *
      * @param context    the servlet context the module web folders are deployed in
      * @param extensions the modules that have a manifest, in load order
@@ -249,15 +272,17 @@ public class UiExtensionsService extends MetadataService {
                     .put(JAVA_PACKAGE, ext.module.getJavaPackage())
                     .put(VERSION, ext.module.getVersion())
                     .put(API_VERSION, ext.manifest.optInt(API_VERSION, DEFAULT_API_VERSION))
-                    .put(FILES, buildFiles(context, ext)));
+                    .put(FILES, buildFiles(context, ext, ext.files))
+                    .put(STYLES, buildFiles(context, ext, ext.styles)));
             }
         }
         return new JSONObject().put(MODULES, result);
     }
 
-    private JSONArray buildFiles(ServletContext context, ModuleExtensions ext) throws JSONException {
+    private JSONArray buildFiles(ServletContext context, ModuleExtensions ext, List<String> names)
+        throws JSONException {
         JSONArray files = new JSONArray();
-        for (String file : ext.files) {
+        for (String file : names) {
             String code = readResource(context, ext.base + file, ext.module);
             if (code == null) {
                 logger.warn("New UI extension file '{}' of module {} not found", file, ext.module.getJavaPackage());
