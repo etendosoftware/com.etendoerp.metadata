@@ -241,7 +241,9 @@ public class NoteServletSecurityTest extends NoteServletTestSupport {
             setupNoteCreation(providerMock);
 
             stubMappingClass();
-            when(mockDal.get(Object.class, TEST_RECORD_ID)).thenReturn(new Object());
+            // doReturn: get() is already stubbed for the table, and when() would call it with these
+            // arguments, which MockitoExtension reports as a PotentialStubbingProblem
+            doReturn(new Object()).when(mockDal).get(Object.class, TEST_RECORD_ID);
 
             servlet.doPost(mockRequest, mockResponse);
 
@@ -397,7 +399,9 @@ public class NoteServletSecurityTest extends NoteServletTestSupport {
     private OrganizationEnabled stubRecord() {
         OrganizationEnabled currentRecord = mock(OrganizationEnabled.class);
         stubMappingClass();
-        when(mockDal.get(Object.class, TEST_RECORD_ID)).thenReturn(currentRecord);
+        // doReturn: get() is already stubbed for the table or the note, and when() would call it with
+        // these arguments, which MockitoExtension reports as a PotentialStubbingProblem
+        doReturn(currentRecord).when(mockDal).get(Object.class, TEST_RECORD_ID);
 
         return currentRecord;
     }
