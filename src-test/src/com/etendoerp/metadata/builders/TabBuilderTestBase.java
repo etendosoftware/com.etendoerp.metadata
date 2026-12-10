@@ -70,6 +70,8 @@ abstract class TabBuilderTestBase {
     protected static final String ENTITY_NAME_KEY = "entityName";
     /** Default sort property every TabBuilder test gets from the mocked {@link TabDefaultSort}. */
     protected static final String TEST_DEFAULT_SORT_FIELD = "lineNo";
+    /** Summary flag every TabBuilder test gets from the mocked {@link TabGridSummary}. */
+    protected static final boolean TEST_ALLOW_SUMMARY_FUNCTIONS = true;
 
     /**
      * Executes a TabBuilder test with common mock setup
@@ -136,6 +138,7 @@ abstract class TabBuilderTestBase {
                 MockedStatic<KernelUtils> mockedKernelUtils = mockStatic(KernelUtils.class);
                 MockedStatic<TabProcessor> mockedTabProcessor = mockStatic(TabProcessor.class);
                 MockedStatic<TabDefaultSort> mockedDefaultSort = mockStatic(TabDefaultSort.class);
+                MockedStatic<TabGridSummary> mockedGridSummary = mockStatic(TabGridSummary.class);
                 MockedConstruction<DataToJsonConverter> ignored = mockConstruction(DataToJsonConverter.class,
                         (mock, context) -> {
                             JSONObject tabJson = new JSONObject();
@@ -147,6 +150,8 @@ abstract class TabBuilderTestBase {
             mockedKernelUtils.when(KernelUtils::getInstance).thenReturn(mockKernelUtils);
             // TabDefaultSort reads the DAL model; it is covered by TabDefaultSortTest
             mockedDefaultSort.when(() -> TabDefaultSort.resolve(any(Tab.class))).thenReturn(TEST_DEFAULT_SORT_FIELD);
+            // TabGridSummary reads the grid configurations; it is covered by TabGridSummaryTest
+            mockedGridSummary.when(() -> TabGridSummary.resolve(any(Tab.class))).thenReturn(TEST_ALLOW_SUMMARY_FUNCTIONS);
 
             // Mock both because getFields() might fall back to tab if access is empty
             mockedTabProcessor.when(() -> TabProcessor.getTabFields(any(Tab.class))).thenReturn(tabFields);
