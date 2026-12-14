@@ -58,8 +58,6 @@ public class ProcessDefinitionBuilderPickAndExecuteTest extends ProcessDefinitio
   @BeforeEach
   void stubProcessDefaults() {
     when(mockProcess.getOBUIAPPParameterList()).thenReturn(new ArrayList<>());
-    when(mockProcess.getETMETAOnload()).thenReturn(null);
-    when(mockProcess.getEtmetaOnprocess()).thenReturn(null);
   }
 
   /**

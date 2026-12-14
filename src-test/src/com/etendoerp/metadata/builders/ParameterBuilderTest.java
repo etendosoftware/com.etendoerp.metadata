@@ -17,8 +17,6 @@
 package com.etendoerp.metadata.builders;
 
 import static com.etendoerp.metadata.MetadataTestConstants.DATASOURCE_NAME;
-import static com.etendoerp.metadata.MetadataTestConstants.ETMETA_ON_GRID_LOAD;
-import static com.etendoerp.metadata.MetadataTestConstants.ETMETA_ON_PARAMETER_CHANGE;
 import static com.etendoerp.metadata.MetadataTestConstants.JS_EXPRESSION;
 import static com.etendoerp.metadata.MetadataTestConstants.PARAMETER_ID;
 import static com.etendoerp.metadata.MetadataTestConstants.READONLY_LOGIC;
@@ -624,49 +622,6 @@ class ParameterBuilderTest {
   private static void assertPresentAndNull(JSONObject json, String key) {
     assertTrue(json.has(key), key + " must always be present in the payload");
     assertEquals(JSONObject.NULL, json.opt(key), key + " must hold JSON null when the column is empty");
-  }
-
-  /**
-   * Tests that {@code toJSON()} publishes the parameter-level
-   * {@code etmetaOnParameterChange} and {@code etmetaOnGridLoad} hooks from the
-   * entity getters when populated. They are emitted explicitly (not relied upon
-   * from the converter), so they are present regardless of the role's derived-read
-   * access to {@code OBUIAPP_Parameter}.
-   *
-   * @throws Exception if JSON processing fails
-   */
-  @Test
-  void toJSONKeepsParameterLevelEtmetaHooksWhenPopulated() throws Exception {
-    final String onParameterChangeScript = "onParameterChangeScript";
-    final String onGridLoadScript = "onGridLoadScript";
-
-    JSONObject result = executeToJSON(() -> {
-      when(mockParameter.getEtmetaOnParameterChange()).thenReturn(onParameterChangeScript);
-      when(mockParameter.getEtmetaOnGridLoad()).thenReturn(onGridLoadScript);
-    }, null, null);
-
-    assertNotNull(result);
-    assertEquals(onParameterChangeScript, result.getString(ETMETA_ON_PARAMETER_CHANGE));
-    assertEquals(onGridLoadScript, result.getString(ETMETA_ON_GRID_LOAD));
-  }
-
-  /**
-   * Locks the stable null-vs-absent contract at the parameter level: when the
-   * {@code EM_Etmeta_On_Parameter_Change} / {@code EM_Etmeta_On_Grid_Load} columns
-   * are empty (the getters return null and the converter omits them), the builder
-   * keeps both keys present (never absent) with {@link JSONObject#NULL}. A FE
-   * consumer can therefore rely on the keys always existing and only test for
-   * {@code null}.
-   *
-   * @throws Exception if JSON processing fails
-   */
-  @Test
-  void toJSONKeepsParameterLevelEtmetaHooksPresentWhenColumnsEmpty() throws Exception {
-    JSONObject result = executeToJSON(null, null, null);
-
-    assertNotNull(result);
-    assertPresentAndNull(result, ETMETA_ON_PARAMETER_CHANGE);
-    assertPresentAndNull(result, ETMETA_ON_GRID_LOAD);
   }
 
   /**
