@@ -154,9 +154,10 @@ class UiExtensionsServiceTest {
      *
      * @param javaPackage the module package
      * @param files       the declared files
-     * @throws IOException if the manifest cannot be written
+     * @throws IOException   if the manifest cannot be written
+     * @throws JSONException if the manifest cannot be built
      */
-    private void deployManifest(String javaPackage, String... files) throws IOException {
+    private void deployManifest(String javaPackage, String... files) throws IOException, JSONException {
         deploy(javaPackage, UiExtensionsService.MANIFEST,
             new JSONObject().put(UiExtensionsService.FILES, new JSONArray(Arrays.asList(files))).toString());
     }
@@ -167,10 +168,11 @@ class UiExtensionsServiceTest {
      * @param javaPackage the module package
      * @param files       the declared scripts
      * @param styles      the declared style sheets
-     * @throws IOException if the manifest cannot be written
+     * @throws IOException   if the manifest cannot be written
+     * @throws JSONException if the manifest cannot be built
      */
     private void deployManifestWithStyles(String javaPackage, List<String> files, List<String> styles)
-        throws IOException {
+        throws IOException, JSONException {
         deploy(javaPackage, UiExtensionsService.MANIFEST, new JSONObject()
             .put(UiExtensionsService.FILES, new JSONArray(files))
             .put(UiExtensionsService.STYLES, new JSONArray(styles))
