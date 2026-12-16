@@ -1,0 +1,169 @@
+/*
+ *************************************************************************
+ * The contents of this file are subject to the Etendo License
+ * (the "License"), you may not use this file except in compliance with
+ * the License.
+ * You may obtain a copy of the License at
+ * https://github.com/etendosoftware/etendo_core/blob/main/legal/Etendo_license.txt
+ * Software distributed under the License is distributed on an
+ * "AS IS" basis, WITHOUT WARRANTY OF ANY KIND, either express or
+ * implied. See the License for the specific language governing rights
+ * and limitations under the License.
+ * All portions are Copyright © 2021-2026 FUTIT SERVICES, S.L
+ * All Rights Reserved.
+ * Contributor(s): Futit Services S.L.
+ *************************************************************************
+ */
+
+package com.etendoerp.metadata.service;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockConstruction;
+import static org.mockito.Mockito.when;
+
+import java.io.PrintWriter;
+import java.io.StringWriter;
+import java.util.Map;
+
+import javax.servlet.http.HttpServletRequest;
+import javax.servlet.http.HttpServletResponse;
+
+import org.codehaus.jettison.json.JSONObject;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.MockedConstruction;
+import org.openbravo.base.secureApp.VariablesSecureApp;
+
+/**
+ * Tests {@link FormatsService}: the number masks of the installation, as the session of the user holds them.
+ */
+class FormatsServiceTest {
+    private HttpServletRequest request;
+    private HttpServletResponse response;
+    private StringWriter body;
+
+    /**
+     * Builds a request and a response that keeps what the service writes.
+     *
+     * @throws Exception if the writer cannot be set up
+     */
+    @BeforeEach
+    void setUp() throws Exception {
+        request = mock(HttpServletRequest.class);
+        response = mock(HttpServletResponse.class);
+        body = new StringWriter();
+        when(response.getWriter()).thenReturn(new PrintWriter(body));
+    }
+
+    /** Releases the request and response bound to the thread. */
+    @AfterEach
+    void tearDown() {
+        MetadataService.clear();
+    }
+
+    private JSONObject formatsFor(Map<String, String> session) throws Exception {
+        try (MockedConstruction<VariablesSecureApp> ignored = mockConstruction(VariablesSecureApp.class,
+            (vars, context) -> when(vars.getSessionValue(org.mockito.ArgumentMatchers.anyString())).thenAnswer(
+                invocation -> session.get(invocation.<String>getArgument(0))))) {
+            new FormatsService(request, response) {
+                @Override
+                void loadNumberFormats(VariablesSecureApp vars) {
+                    // The session of the test already holds what it needs
+                }
+
+                @Override
+                String dateFormat(VariablesSecureApp vars, String sessionKey, String propertyKey) {
+                    String pattern = vars.getSessionValue(sessionKey);
+                    return pattern == null || pattern.isBlank() ? null : pattern;
+                }
+            }.process();
+        }
+        return new JSONObject(body.toString());
+    }
+
+    private JSONObject masksFor(Map<String, String> session) throws Exception {
+        return formatsFor(session).getJSONObject("masks");
+    }
+
+    /**
+     * Every mask the session holds is sent under the name of its kind of number.
+     *
+     * @throws Exception if the response cannot be read
+     */
+    @Test
+    void sendsTheMaskOfEachKindOfNumber() throws Exception {
+        JSONObject masks = masksFor(Map.of(
+            "#FORMATOUTPUT|EURORELATION", "#,##0.00",
+            "#FORMATOUTPUT|PRICERELATION", "#,##0.00",
+            "#FORMATOUTPUT|INTEGERRELATION", "#,##0",
+            "#FORMATOUTPUT|QTYRELATION", "#,##0.###",
+            "#FORMATOUTPUT|GENERALQTYRELATION", "#,##0.######"));
+
+        assertEquals("#,##0.00", masks.getString("amount"));
+        assertEquals("#,##0.00", masks.getString("price"));
+        assertEquals("#,##0", masks.getString("integer"));
+        assertEquals("#,##0.###", masks.getString("quantity"));
+        assertEquals("#,##0.######", masks.getString("generalQuantity"));
+    }
+
+    /**
+     * A mask the installation changed is sent as it is, so the interface follows it.
+     *
+     * @throws Exception if the response cannot be read
+     */
+    @Test
+    void sendsAMaskTheInstallationChanged() throws Exception {
+        JSONObject masks = masksFor(Map.of("#FORMATOUTPUT|QTYRELATION", "#,##0.#####"));
+
+        assertEquals("#,##0.#####", masks.getString("quantity"));
+    }
+
+    /**
+     * A mask the session does not hold, or holds blank, is left out: the interface keeps the default of Classic.
+     *
+     * @throws Exception if the response cannot be read
+     */
+    @Test
+    void leavesOutTheMasksTheSessionDoesNotHold() throws Exception {
+        Map<String, String> session = new java.util.HashMap<>();
+        session.put("#FORMATOUTPUT|EURORELATION", "#,##0.00");
+        session.put("#FORMATOUTPUT|QTYRELATION", "  ");
+        JSONObject masks = masksFor(session);
+
+        assertTrue(masks.has("amount"));
+        assertFalse(masks.has("quantity"));
+        assertFalse(masks.has("price"));
+        assertEquals(1, masks.length());
+    }
+
+    /**
+     * The date patterns of the installation are sent as the session holds them, and left out when it holds none.
+     *
+     * @throws Exception if the response cannot be read
+     */
+    @Test
+    void sendsTheDatePatternsOfTheInstallation() throws Exception {
+        JSONObject formats = formatsFor(Map.of("#AD_JavaDateFormat", "dd-MM-yyyy",
+            "#AD_JavaDateTimeFormat", "dd-MM-yyyy HH:mm:ss"));
+
+        assertEquals("dd-MM-yyyy", formats.getString("dateFormat"));
+        assertEquals("dd-MM-yyyy HH:mm:ss", formats.getString("dateTimeFormat"));
+    }
+
+    /**
+     * A session without date patterns sends none, so the UI keeps the format of the browser.
+     *
+     * @throws Exception if the response cannot be read
+     */
+    @Test
+    void leavesOutTheDatePatternsTheSessionDoesNotHold() throws Exception {
+        JSONObject formats = formatsFor(Map.of());
+
+        assertFalse(formats.has("dateFormat"));
+        assertFalse(formats.has("dateTimeFormat"));
+    }
+}

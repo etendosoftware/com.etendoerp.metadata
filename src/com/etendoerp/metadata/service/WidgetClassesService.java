@@ -17,6 +17,7 @@
 
 package com.etendoerp.metadata.service;
 
+import com.etendoerp.metadata.builders.ClassicLabelInheritance;
 import com.etendoerp.metadata.exceptions.InternalServerException;
 import com.etendoerp.metadata.widgets.WidgetDataResolver;
 import com.etendoerp.metadata.widgets.WidgetResolverRegistryHolder;
@@ -30,6 +31,7 @@ import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.util.List;
+import java.util.Map;
 
 /**
  * GET /meta/widget/classes — returns all active ETMETA_WIDGET_CLASS records with their params.
@@ -66,6 +68,7 @@ public class WidgetClassesService extends MetadataService {
             String roleId = OBContext.getOBContext().getRole().getId();
             OBContext.setAdminMode(true);
             JSONArray classes = new JSONArray();
+            Map<String, String> classic = ClassicLabelInheritance.forLanguage(ClassicLabelInheritance.currentLanguage());
             Query<Object[]> q = OBDal.getInstance().getSession()
                     .createQuery(CLASS_HQL, Object[].class);
             q.setParameter("roleId", roleId);
@@ -77,8 +80,8 @@ public class WidgetClassesService extends MetadataService {
                         .put("widgetClassId", row[0])
                         .put("name",          row[1])
                         .put("type",          type)
-                        .put("title",         row[3])
-                        .put("description",   row[4])
+                        .put("title",         ClassicLabelInheritance.translate((String) row[3], classic))
+                        .put("description",   ClassicLabelInheritance.translate((String) row[4], classic))
                         .put("defaultWidth",  row[5])
                         .put("defaultHeight", row[6])
                         .put("refreshInterval", row[7])
