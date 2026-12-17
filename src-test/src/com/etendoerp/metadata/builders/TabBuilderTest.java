@@ -770,6 +770,26 @@ class TabBuilderTest extends TabBuilderTestBase {
     }
 
     /**
+     * Tests that the tab JSON carries the Classic summary flag resolved by {@link TabGridSummary}.
+     *
+     * @throws Exception when mock setup fails
+     */
+    @Test
+    void toJSONEmitsAllowSummaryFunctions() throws Exception {
+        TestContext ctx = setupTestContext();
+        setupBasicMocks(ctx.context, ctx.language, ctx.tab, ctx.table, ctx.kernelUtils, List.of());
+
+        executeTabBuilderTest(ctx.context, ctx.kernelUtils, ctx.tab, new JSONObject(), result -> {
+            try {
+                assertEquals(TEST_ALLOW_SUMMARY_FUNCTIONS,
+                        result.getBoolean(TabGridSummary.ALLOW_SUMMARY_FUNCTIONS));
+            } catch (JSONException e) {
+                fail(JSON_EXCEPTION + ": " + e.getMessage());
+            }
+        });
+    }
+
+    /**
      * Tests that {@code obuiappCanAdd} is emitted as {@code false} when
      * {@link Tab#isObuiappCanAdd()} returns {@code Boolean.FALSE}.
      *

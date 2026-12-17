@@ -18,11 +18,6 @@ package com.etendoerp.metadata.builders;
 
 import static com.etendoerp.metadata.MetadataTestConstants.CONVERTER;
 import static com.etendoerp.metadata.MetadataTestConstants.COULD_NOT_SET_CONVERTER_FIELD;
-import static com.etendoerp.metadata.MetadataTestConstants.ETMETA_ONLOAD;
-import static com.etendoerp.metadata.MetadataTestConstants.ETMETA_ONLOAD_TYPO;
-import static com.etendoerp.metadata.MetadataTestConstants.ETMETA_ONPROCESS;
-import static com.etendoerp.metadata.MetadataTestConstants.ETMETA_ON_REFRESH;
-import static com.etendoerp.metadata.MetadataTestConstants.ETMETA_PAYSCRIPT_LOGIC;
 import static com.etendoerp.metadata.MetadataTestConstants.ON_LOAD;
 import static com.etendoerp.metadata.MetadataTestConstants.ON_PROCESS;
 import static com.etendoerp.metadata.MetadataTestConstants.PARAM1_COLUMN;
@@ -67,15 +62,11 @@ import org.openbravo.service.json.DataToJsonConverter;
 /**
  * Unit tests for ProcessDefinitionBuilder.
  * <p>
- * The builder emits the process-level JS-hook columns ({@code etmetaOnload},
- * {@code etmetaOnprocess}, {@code etmetaOnRefresh}, {@code etmetaPayscriptLogic}
- * and {@code etmetaCustomComponent}) <em>explicitly from the entity getters</em>,
- * not from the {@link DataToJsonConverter} output. This guarantees the keys are
- * present regardless of the role's derived-read access to {@code OBUIAPP_Process}
- * (the converter skips non-derived-readable properties for business roles). The
- * builder also drops the converter's legacy-cased raw keys ({@code eTMETAOnload} /
- * {@code eTMETACustomComponent}). The custom-component flag is exercised in
- * {@link ProcessDefinitionBuilderCustomComponentTest}.
+ * The builder emits the Classic function names of the process hooks ({@code loadFunction},
+ * {@code clientSideValidation} and {@code refreshFunction}) <em>explicitly from the entity getters</em>,
+ * not from the {@link DataToJsonConverter} output. This guarantees the keys are present regardless of the
+ * role's derived-read access to {@code OBUIAPP_Process} (the converter skips non-derived-readable properties
+ * for business roles).
  */
 @MockitoSettings(strictness = LENIENT)
 @ExtendWith(MockitoExtension.class)
@@ -84,10 +75,6 @@ public class ProcessDefinitionBuilderTest {
   private static final String ID = "id";
   private static final String NAME = "name";
   private static final String PROCESS_NAME_VALUE = "Test Process";
-  private static final String SCRIPT_ONLOAD = "onLoadScript";
-  private static final String SCRIPT_ONPROCESS = "onProcessScript";
-  private static final String SCRIPT_ONREFRESH = "onRefreshScript";
-  private static final String SCRIPT_PAYSCRIPT = "payScriptLogic";
   private static final String PARAM1_ID_VALUE = "param1Id";
   private static final String PARAM2_ID_VALUE = "param2Id";
 
@@ -178,32 +165,6 @@ public class ProcessDefinitionBuilderTest {
   }
 
   /**
-   * Stubs the four string-valued process-level hook getters on {@link #mockProcess}
-   * with the canonical script constants, so a test can assert each hook is published
-   * under its public key from the entity.
-   */
-  private void stubProcessHookGetters() {
-    when(mockProcess.getETMETAOnload()).thenReturn(SCRIPT_ONLOAD);
-    when(mockProcess.getEtmetaOnprocess()).thenReturn(SCRIPT_ONPROCESS);
-    when(mockProcess.getEtmetaOnRefresh()).thenReturn(SCRIPT_ONREFRESH);
-    when(mockProcess.getEtmetaPayscriptLogic()).thenReturn(SCRIPT_PAYSCRIPT);
-  }
-
-  /**
-   * Asserts the four string-valued process-level hooks hold their canonical script
-   * values in the resulting payload.
-   *
-   * @param result the JSON produced by the builder
-   * @throws JSONException if reading the resulting JSON object fails
-   */
-  private static void assertProcessHookValues(JSONObject result) throws JSONException {
-    assertEquals(SCRIPT_ONLOAD, result.getString(ETMETA_ONLOAD));
-    assertEquals(SCRIPT_ONPROCESS, result.getString(ETMETA_ONPROCESS));
-    assertEquals(SCRIPT_ONREFRESH, result.getString(ETMETA_ON_REFRESH));
-    assertEquals(SCRIPT_PAYSCRIPT, result.getString(ETMETA_PAYSCRIPT_LOGIC));
-  }
-
-  /**
    * Asserts that {@code key} is present in {@code json} and holds {@link JSONObject#NULL}.
    * Encapsulates the always-present / JSON-null contract assertion so it is not
    * repeated (with its message strings) once per metadata key.
@@ -226,19 +187,16 @@ public class ProcessDefinitionBuilderTest {
   }
 
   /**
-   * Happy path: parameters are nested under {@code parameters}, each process-level
-   * hook is published under its public key from the entity getter, the typo'd raw
-   * key is absent, and the legacy {@code onLoad}/{@code onProcess} keys are not added.
+   * Happy path: parameters are nested under {@code parameters} and the legacy
+   * {@code onLoad}/{@code onProcess} keys are not added.
    *
    * @throws JSONException if there is an error creating or manipulating JSON objects
    */
   @Test
-  void testToJSONWithParametersAndScripts() throws JSONException {
+  void testToJSONWithParameters() throws JSONException {
     JSONObject converterJson = new JSONObject();
     converterJson.put(ID, TEST_PROCESS_ID);
     converterJson.put(NAME, PROCESS_NAME_VALUE);
-
-    stubProcessHookGetters();
 
     JSONObject mockParamJSON1 = new JSONObject();
     mockParamJSON1.put(ID, PARAM1_ID_VALUE);
@@ -256,10 +214,6 @@ public class ProcessDefinitionBuilderTest {
       assertEquals(TEST_PROCESS_ID, result.getString(ID));
       assertEquals(PROCESS_NAME_VALUE, result.getString(NAME));
 
-      // Hooks are emitted from the entity getters; the typo'd raw key never survives.
-      assertProcessHookValues(result);
-      assertNull(result.opt(ETMETA_ONLOAD_TYPO));
-
       // Legacy duplicate keys are not added.
       assertNull(result.opt(ON_LOAD));
       assertNull(result.opt(ON_PROCESS));
@@ -274,9 +228,7 @@ public class ProcessDefinitionBuilderTest {
   }
 
   /**
-   * Tests an empty parameter list: the parameters JSON is empty, the legacy and
-   * typo'd keys never appear, and the always-present hook keys are emitted (null
-   * here, since the entity getters return null).
+   * Tests an empty parameter list: the parameters JSON is empty and the legacy keys never appear.
    *
    * @throws JSONException if there is an error creating or manipulating JSON objects
    */
@@ -295,63 +247,9 @@ public class ProcessDefinitionBuilderTest {
     assertTrue(result.has(PARAMETERS));
     assertEquals(0, result.getJSONObject(PARAMETERS).length());
 
-    // Legacy keys are never added; the typo'd raw key never survives.
+    // Legacy keys are never added.
     assertNull(result.opt(ON_LOAD));
     assertNull(result.opt(ON_PROCESS));
-    assertNull(result.opt(ETMETA_ONLOAD_TYPO));
-    // The hook key is still present (null) even when the column is empty.
-    assertPresentAndNull(result, ETMETA_ONLOAD);
-  }
-
-  /**
-   * Regression for the derived-read gate: a business role's converter omits the
-   * non-derived-readable {@code em_etmeta_*} properties entirely (and may leave a
-   * stale value under the typo'd raw key). The builder must still publish every
-   * hook from the entity getters and drop the raw key.
-   *
-   * @throws JSONException if there is an error creating or manipulating JSON objects
-   */
-  @Test
-  void testToJSONEmitsHooksFromEntityWhenConverterOmitsThem() throws JSONException {
-    when(mockProcess.getOBUIAPPParameterList()).thenReturn(new ArrayList<>());
-    stubProcessHookGetters();
-
-    // Converter returns no etmeta keys (gate), except a stale value under the raw key.
-    JSONObject converterJson = new JSONObject();
-    converterJson.put(ID, TEST_PROCESS_ID);
-    converterJson.put(ETMETA_ONLOAD_TYPO, "staleConverterValue");
-
-    JSONObject result = newBuilderWithConverterReturning(converterJson).toJSON();
-
-    assertNull(result.opt(ETMETA_ONLOAD_TYPO));
-    assertProcessHookValues(result);
-  }
-
-  /**
-   * Locks the stable null-vs-absent contract for the four string-valued process-level
-   * {@code etmeta*} keys: when every column is empty the builder keeps all four keys
-   * present (never absent) with {@link JSONObject#NULL}. A downstream FE consumer can
-   * therefore rely on the keys always existing and only test for {@code null}.
-   *
-   * @throws JSONException if there is an error creating or manipulating JSON objects
-   */
-  @Test
-  void testToJSONKeepsAllProcessEtmetaKeysPresentWhenColumnsEmpty() throws JSONException {
-    when(mockProcess.getOBUIAPPParameterList()).thenReturn(new ArrayList<>());
-
-    JSONObject converterJson = new JSONObject();
-    converterJson.put(ID, TEST_PROCESS_ID);
-
-    JSONObject result = newBuilderWithConverterReturning(converterJson).toJSON();
-
-    assertNotNull(result);
-    // The typo'd raw key must not survive.
-    assertNull(result.opt(ETMETA_ONLOAD_TYPO));
-    // All four string-valued process-level hooks remain present and null.
-    assertPresentAndNull(result, ETMETA_ONLOAD);
-    assertPresentAndNull(result, ETMETA_ONPROCESS);
-    assertPresentAndNull(result, ETMETA_ON_REFRESH);
-    assertPresentAndNull(result, ETMETA_PAYSCRIPT_LOGIC);
   }
 
   /**
@@ -405,5 +303,45 @@ public class ProcessDefinitionBuilderTest {
     injectConverter(builder, null);
 
     assertThrows(NullPointerException.class, builder::toJSON);
+  }
+
+  /**
+   * The Classic function names of the process hooks (On Load Function, Client Side Validation, On Refresh
+   * Function) are published from the entity getters, so the New UI can resolve them against the module extension
+   * scripts even when the converter omits them for the role.
+   *
+   * @throws JSONException if there is an error creating or manipulating JSON objects
+   */
+  @Test
+  void testToJSONEmitsClassicHookNames() throws JSONException {
+    final String onLoadName = "OB.ACME.onLoad";
+    final String onProcessName = "OB.ACME.onProcess";
+    final String onRefreshName = "OB.ACME.onRefresh";
+    when(mockProcess.getOBUIAPPParameterList()).thenReturn(new ArrayList<>());
+    when(mockProcess.getLoadFunction()).thenReturn(onLoadName);
+    when(mockProcess.getClientSideValidation()).thenReturn(onProcessName);
+    when(mockProcess.getRefreshFunction()).thenReturn(onRefreshName);
+
+    JSONObject result = newBuilderWithConverterReturning(new JSONObject()).toJSON();
+
+    assertEquals(onLoadName, result.getString(Process.PROPERTY_LOADFUNCTION));
+    assertEquals(onProcessName, result.getString(Process.PROPERTY_CLIENTSIDEVALIDATION));
+    assertEquals(onRefreshName, result.getString(Process.PROPERTY_REFRESHFUNCTION));
+  }
+
+  /**
+   * The Classic function name keys are always present, with JSON null when the columns are empty.
+   *
+   * @throws JSONException if there is an error creating or manipulating JSON objects
+   */
+  @Test
+  void testToJSONKeepsClassicHookNamesPresentWhenEmpty() throws JSONException {
+    when(mockProcess.getOBUIAPPParameterList()).thenReturn(new ArrayList<>());
+
+    JSONObject result = newBuilderWithConverterReturning(new JSONObject()).toJSON();
+
+    assertPresentAndNull(result, Process.PROPERTY_LOADFUNCTION);
+    assertPresentAndNull(result, Process.PROPERTY_CLIENTSIDEVALIDATION);
+    assertPresentAndNull(result, Process.PROPERTY_REFRESHFUNCTION);
   }
 }
