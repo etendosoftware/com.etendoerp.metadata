@@ -54,6 +54,10 @@ class FormatsServiceTest {
     private static final String AMOUNT_MASK = "#,##0.00";
     private static final String QUANTITY_KEY = "#FORMATOUTPUT|QTYRELATION";
     private static final String QUANTITY = "quantity";
+    private static final String DATE_PATTERN = "dd-MM-yyyy";
+    private static final String DATE_PROPERTY = "dateFormat.java";
+    private static final String EMPTY_KEY = "empty";
+    private static final String AMOUNT_KEY = "#FORMATOUTPUT|EURORELATION";
 
     private HttpServletRequest request;
     private HttpServletResponse response;
@@ -110,7 +114,7 @@ class FormatsServiceTest {
     @Test
     void sendsTheMaskOfEachKindOfNumber() throws Exception {
         JSONObject masks = masksFor(Map.of(
-            "#FORMATOUTPUT|EURORELATION", AMOUNT_MASK,
+            AMOUNT_KEY, AMOUNT_MASK,
             "#FORMATOUTPUT|PRICERELATION", AMOUNT_MASK,
             "#FORMATOUTPUT|INTEGERRELATION", "#,##0",
             QUANTITY_KEY, "#,##0.###",
@@ -143,7 +147,7 @@ class FormatsServiceTest {
     @Test
     void leavesOutTheMasksTheSessionDoesNotHold() throws Exception {
         Map<String, String> session = new java.util.HashMap<>();
-        session.put("#FORMATOUTPUT|EURORELATION", AMOUNT_MASK);
+        session.put(AMOUNT_KEY, AMOUNT_MASK);
         session.put(QUANTITY_KEY, "  ");
         JSONObject masks = masksFor(session);
 
@@ -160,10 +164,10 @@ class FormatsServiceTest {
      */
     @Test
     void sendsTheDatePatternsOfTheInstallation() throws Exception {
-        JSONObject formats = formatsFor(Map.of("#AD_JavaDateFormat", "dd-MM-yyyy",
+        JSONObject formats = formatsFor(Map.of("#AD_JavaDateFormat", DATE_PATTERN,
             "#AD_JavaDateTimeFormat", "dd-MM-yyyy HH:mm:ss"));
 
-        assertEquals("dd-MM-yyyy", formats.getString("dateFormat"));
+        assertEquals(DATE_PATTERN, formats.getString("dateFormat"));
         assertEquals("dd-MM-yyyy HH:mm:ss", formats.getString("dateTimeFormat"));
     }
 
@@ -191,7 +195,7 @@ class FormatsServiceTest {
         ConfigParameters parameters = mock(ConfigParameters.class);
         when(parameters.getFormatPath()).thenReturn("/formats");
         VariablesSecureApp vars = mock(VariablesSecureApp.class);
-        when(vars.getSessionValue("#FORMATOUTPUT|EURORELATION")).thenReturn("", AMOUNT_MASK);
+        when(vars.getSessionValue(AMOUNT_KEY)).thenReturn("", AMOUNT_MASK);
 
         try (MockedStatic<ConfigParameters> config = mockStatic(ConfigParameters.class);
             MockedStatic<LoginUtils> login = mockStatic(LoginUtils.class)) {
@@ -211,10 +215,10 @@ class FormatsServiceTest {
     @Test
     void theDatePatternComesFromTheSessionOrFromTheProperties() {
         VariablesSecureApp vars = mock(VariablesSecureApp.class);
-        when(vars.getSessionValue("session")).thenReturn("dd-MM-yyyy");
-        when(vars.getSessionValue("empty")).thenReturn(" ");
+        when(vars.getSessionValue("session")).thenReturn(DATE_PATTERN);
+        when(vars.getSessionValue(EMPTY_KEY)).thenReturn(" ");
         Properties properties = new Properties();
-        properties.setProperty("dateFormat.java", "dd/MM/yyyy");
+        properties.setProperty(DATE_PROPERTY, "dd/MM/yyyy");
         OBPropertiesProvider provider = mock(OBPropertiesProvider.class);
         when(provider.getOpenbravoProperties()).thenReturn(properties);
         FormatsService service = new FormatsService(request, response);
@@ -222,9 +226,9 @@ class FormatsServiceTest {
         try (MockedStatic<OBPropertiesProvider> obProperties = mockStatic(OBPropertiesProvider.class)) {
             obProperties.when(OBPropertiesProvider::getInstance).thenReturn(provider);
 
-            assertEquals("dd-MM-yyyy", service.dateFormat(vars, "session", "dateFormat.java"));
-            assertEquals("dd/MM/yyyy", service.dateFormat(vars, "empty", "dateFormat.java"));
-            assertEquals(null, service.dateFormat(vars, "empty", "unknown"));
+            assertEquals(DATE_PATTERN, service.dateFormat(vars, "session", DATE_PROPERTY));
+            assertEquals("dd/MM/yyyy", service.dateFormat(vars, EMPTY_KEY, DATE_PROPERTY));
+            assertEquals(null, service.dateFormat(vars, EMPTY_KEY, "unknown"));
         }
     }
 }

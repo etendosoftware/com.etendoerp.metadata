@@ -55,6 +55,8 @@ class ClassicLabelInheritanceTest {
   private static final String NUEVO = "Nuevo";
   private static final String PRESUPUESTOS = "Presupuestos";
   private static final String NOTIFICATIONS = "Notifications";
+  private static final String LOGIN_TEXT = "Login";
+  private static final String UNTRANSLATED_FILTER = "translation = false";
 
   @SuppressWarnings("unchecked")
   private static void stubWidgets(OBDal dalInstance, List<WidgetClassTrl> rows) {
@@ -170,7 +172,7 @@ class ClassicLabelInheritanceTest {
     when(untranslated.list()).thenReturn(List.of());
     OBDal dalInstance = mock(OBDal.class);
     when(dalInstance.createQuery(eq(MessageTrl.class), anyString())).thenAnswer(
-        invocation -> ((String) invocation.getArgument(1)).contains("translation = false") ? untranslated : classic);
+        invocation -> ((String) invocation.getArgument(1)).contains(UNTRANSLATED_FILTER) ? untranslated : classic);
     stubWidgets(dalInstance, List.of());
     Map<String, String> labels = new java.util.TreeMap<>(
         Map.of(KEY_LOGIN_TITLE, "Sign in", "ETMETA_login_hint", ONLY_HERE));
@@ -191,7 +193,7 @@ class ClassicLabelInheritanceTest {
   void aCopyOfAnOldBaseTextGivesWayToTheBaseText() throws Exception {
     Message message = mock(Message.class);
     when(message.getSearchKey()).thenReturn(KEY_LOGIN_TITLE);
-    when(message.getMessageText()).thenReturn("Login");
+    when(message.getMessageText()).thenReturn(LOGIN_TEXT);
     MessageTrl copy = mock(MessageTrl.class);
     when(copy.getMessage()).thenReturn(message);
     OBQuery<MessageTrl> untranslated = mock(OBQuery.class);
@@ -201,7 +203,7 @@ class ClassicLabelInheritanceTest {
     when(classic.list()).thenReturn(List.of());
     OBDal dalInstance = mock(OBDal.class);
     when(dalInstance.createQuery(eq(MessageTrl.class), anyString())).thenAnswer(
-        invocation -> ((String) invocation.getArgument(1)).contains("translation = false") ? untranslated : classic);
+        invocation -> ((String) invocation.getArgument(1)).contains(UNTRANSLATED_FILTER) ? untranslated : classic);
     stubWidgets(dalInstance, List.of());
     JSONObject labels = new JSONObject().put(KEY_LOGIN_TITLE, "Log In").put("ETMETA_other", "Other");
 
@@ -211,7 +213,7 @@ class ClassicLabelInheritanceTest {
       ClassicLabelInheritance.inherit(labels, SPANISH);
     }
 
-    assertEquals("Login", labels.getString(KEY_LOGIN_TITLE));
+    assertEquals(LOGIN_TEXT, labels.getString(KEY_LOGIN_TITLE));
     assertEquals("Other", labels.getString("ETMETA_other"));
   }
 
@@ -337,7 +339,7 @@ class ClassicLabelInheritanceTest {
   void theLoginTextsGoBackToTheBaseTextWhenThereIsNoTranslation() {
     Message message = mock(Message.class);
     when(message.getSearchKey()).thenReturn(KEY_LOGIN_TITLE);
-    when(message.getMessageText()).thenReturn("Login");
+    when(message.getMessageText()).thenReturn(LOGIN_TEXT);
     MessageTrl copy = mock(MessageTrl.class);
     when(copy.getMessage()).thenReturn(message);
     OBQuery<MessageTrl> untranslated = mock(OBQuery.class);
@@ -347,7 +349,7 @@ class ClassicLabelInheritanceTest {
     when(none.list()).thenReturn(List.of());
     OBDal dalInstance = mock(OBDal.class);
     when(dalInstance.createQuery(eq(MessageTrl.class), anyString())).thenAnswer(
-        invocation -> ((String) invocation.getArgument(1)).contains("translation = false") ? untranslated : none);
+        invocation -> ((String) invocation.getArgument(1)).contains(UNTRANSLATED_FILTER) ? untranslated : none);
     stubWidgets(dalInstance, List.of());
     Map<String, String> labels = new java.util.TreeMap<>(Map.of(KEY_LOGIN_TITLE, "Log In", "ETMETA_login_x", SAVE));
 
@@ -357,7 +359,7 @@ class ClassicLabelInheritanceTest {
       ClassicLabelInheritance.inherit(labels, SPANISH);
     }
 
-    assertEquals("Login", labels.get(KEY_LOGIN_TITLE));
+    assertEquals(LOGIN_TEXT, labels.get(KEY_LOGIN_TITLE));
     assertEquals(SAVE, labels.get("ETMETA_login_x"));
   }
 }
