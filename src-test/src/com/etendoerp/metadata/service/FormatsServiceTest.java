@@ -43,6 +43,7 @@ import org.openbravo.base.secureApp.VariablesSecureApp;
  */
 class FormatsServiceTest {
     private static final String AMOUNT_MASK = "#,##0.00";
+    private static final String QUANTITY_KEY = "#FORMATOUTPUT|QTYRELATION";
     private static final String QUANTITY = "quantity";
 
     private HttpServletRequest request;
@@ -103,7 +104,7 @@ class FormatsServiceTest {
             "#FORMATOUTPUT|EURORELATION", AMOUNT_MASK,
             "#FORMATOUTPUT|PRICERELATION", AMOUNT_MASK,
             "#FORMATOUTPUT|INTEGERRELATION", "#,##0",
-            "#FORMATOUTPUT|QTYRELATION", "#,##0.###",
+            QUANTITY_KEY, "#,##0.###",
             "#FORMATOUTPUT|GENERALQTYRELATION", "#,##0.######"));
 
         assertEquals(AMOUNT_MASK, masks.getString("amount"));
@@ -120,7 +121,7 @@ class FormatsServiceTest {
      */
     @Test
     void sendsAMaskTheInstallationChanged() throws Exception {
-        JSONObject masks = masksFor(Map.of("#FORMATOUTPUT|QTYRELATION", "#,##0.#####"));
+        JSONObject masks = masksFor(Map.of(QUANTITY_KEY, "#,##0.#####"));
 
         assertEquals("#,##0.#####", masks.getString(QUANTITY));
     }
@@ -134,7 +135,7 @@ class FormatsServiceTest {
     void leavesOutTheMasksTheSessionDoesNotHold() throws Exception {
         Map<String, String> session = new java.util.HashMap<>();
         session.put("#FORMATOUTPUT|EURORELATION", AMOUNT_MASK);
-        session.put("#FORMATOUTPUT|QTYRELATION", "  ");
+        session.put(QUANTITY_KEY, "  ");
         JSONObject masks = masksFor(session);
 
         assertTrue(masks.has("amount"));
