@@ -117,7 +117,7 @@ public class LoginLabelsService extends MetadataService {
                 .createQuery(MessageTrl.class,
                         "message.searchKey like :prefix and message.active = true and active = true and language.language = :language");
         translations.setNamedParameter("prefix", LOGIN_KEY_PREFIX + "%");
-        translations.setNamedParameter("language", language);
+        translations.setNamedParameter(LANGUAGE, language);
         for (MessageTrl translation : translations.list()) {
             addLoginLabel(labels, translation.getMessage().getSearchKey(), translation.getMessageText());
         }

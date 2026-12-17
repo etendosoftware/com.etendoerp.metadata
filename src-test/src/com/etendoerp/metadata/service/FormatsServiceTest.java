@@ -42,6 +42,9 @@ import org.openbravo.base.secureApp.VariablesSecureApp;
  * Tests {@link FormatsService}: the number masks of the installation, as the session of the user holds them.
  */
 class FormatsServiceTest {
+    private static final String AMOUNT_MASK = "#,##0.00";
+    private static final String QUANTITY = "quantity";
+
     private HttpServletRequest request;
     private HttpServletResponse response;
     private StringWriter body;
@@ -97,16 +100,16 @@ class FormatsServiceTest {
     @Test
     void sendsTheMaskOfEachKindOfNumber() throws Exception {
         JSONObject masks = masksFor(Map.of(
-            "#FORMATOUTPUT|EURORELATION", "#,##0.00",
-            "#FORMATOUTPUT|PRICERELATION", "#,##0.00",
+            "#FORMATOUTPUT|EURORELATION", AMOUNT_MASK,
+            "#FORMATOUTPUT|PRICERELATION", AMOUNT_MASK,
             "#FORMATOUTPUT|INTEGERRELATION", "#,##0",
             "#FORMATOUTPUT|QTYRELATION", "#,##0.###",
             "#FORMATOUTPUT|GENERALQTYRELATION", "#,##0.######"));
 
-        assertEquals("#,##0.00", masks.getString("amount"));
-        assertEquals("#,##0.00", masks.getString("price"));
+        assertEquals(AMOUNT_MASK, masks.getString("amount"));
+        assertEquals(AMOUNT_MASK, masks.getString("price"));
         assertEquals("#,##0", masks.getString("integer"));
-        assertEquals("#,##0.###", masks.getString("quantity"));
+        assertEquals("#,##0.###", masks.getString(QUANTITY));
         assertEquals("#,##0.######", masks.getString("generalQuantity"));
     }
 
@@ -119,7 +122,7 @@ class FormatsServiceTest {
     void sendsAMaskTheInstallationChanged() throws Exception {
         JSONObject masks = masksFor(Map.of("#FORMATOUTPUT|QTYRELATION", "#,##0.#####"));
 
-        assertEquals("#,##0.#####", masks.getString("quantity"));
+        assertEquals("#,##0.#####", masks.getString(QUANTITY));
     }
 
     /**
@@ -130,12 +133,12 @@ class FormatsServiceTest {
     @Test
     void leavesOutTheMasksTheSessionDoesNotHold() throws Exception {
         Map<String, String> session = new java.util.HashMap<>();
-        session.put("#FORMATOUTPUT|EURORELATION", "#,##0.00");
+        session.put("#FORMATOUTPUT|EURORELATION", AMOUNT_MASK);
         session.put("#FORMATOUTPUT|QTYRELATION", "  ");
         JSONObject masks = masksFor(session);
 
         assertTrue(masks.has("amount"));
-        assertFalse(masks.has("quantity"));
+        assertFalse(masks.has(QUANTITY));
         assertFalse(masks.has("price"));
         assertEquals(1, masks.length());
     }

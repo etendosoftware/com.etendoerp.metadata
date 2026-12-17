@@ -32,8 +32,10 @@ import org.codehaus.jettison.json.JSONObject;
 import org.junit.jupiter.api.Test;
 import org.mockito.MockedStatic;
 import org.openbravo.client.myob.WidgetClassTrl;
+import org.openbravo.dal.core.OBContext;
 import org.openbravo.dal.service.OBDal;
 import org.openbravo.dal.service.OBQuery;
+import org.openbravo.model.ad.system.Language;
 import org.openbravo.model.ad.ui.Message;
 import org.openbravo.model.ad.ui.MessageTrl;
 
@@ -41,6 +43,18 @@ import org.openbravo.model.ad.ui.MessageTrl;
  * The texts of the new UI inherit the translations of the Classic messages with the same base text.
  */
 class ClassicLabelInheritanceTest {
+  private static final String SPANISH = "es_ES";
+  private static final String KEY_SAVE = "ETMETA_save";
+  private static final String KEY_LOGIN_TITLE = "ETMETA_login_title";
+  private static final String ONLY_HERE = "Only here";
+  private static final String SAVE = "Save";
+  private static final String GUARDAR = "Guardar";
+  private static final String SALVAR = "Salvar";
+  private static final String CANCEL = "Cancel";
+  private static final String CANCELAR = "Cancelar";
+  private static final String NUEVO = "Nuevo";
+  private static final String PRESUPUESTOS = "Presupuestos";
+  private static final String NOTIFICATIONS = "Notifications";
 
   @SuppressWarnings("unchecked")
   private static void stubWidgets(OBDal dalInstance, List<WidgetClassTrl> rows) {
@@ -61,55 +75,55 @@ class ClassicLabelInheritanceTest {
   /** A text of the new UI equal to a translated Classic text is answered with that translation. */
   @Test
   void aTextOfTheNewUiTakesTheTranslationOfClassic() throws Exception {
-    JSONObject labels = new JSONObject().put("ETMETA_save", "Save").put("ETMETA_own", "Only here");
+    JSONObject labels = new JSONObject().put(KEY_SAVE, SAVE).put("ETMETA_own", ONLY_HERE);
 
-    ClassicLabelInheritance.apply(labels, Map.of("save", "Guardar"));
+    ClassicLabelInheritance.apply(labels, Map.of("save", GUARDAR));
 
-    assertEquals("Guardar", labels.getString("ETMETA_save"));
-    assertEquals("Only here", labels.getString("ETMETA_own"));
+    assertEquals(GUARDAR, labels.getString(KEY_SAVE));
+    assertEquals(ONLY_HERE, labels.getString("ETMETA_own"));
   }
 
   /** The comparison ignores case and surrounding spaces. */
   @Test
   void theComparisonIgnoresCaseAndSpaces() throws Exception {
-    JSONObject labels = new JSONObject().put("ETMETA_save", " SAVE ");
+    JSONObject labels = new JSONObject().put(KEY_SAVE, " SAVE ");
 
     ClassicLabelInheritance.apply(labels, Map.of("save", "保存"));
 
-    assertEquals("保存", labels.getString("ETMETA_save"));
+    assertEquals("保存", labels.getString(KEY_SAVE));
   }
 
   /** Labels that are not texts of the new UI are never changed. */
   @Test
   void classicLabelsAreNotChanged() throws Exception {
-    JSONObject labels = new JSONObject().put("OBUIAPP_Save", "Save");
+    JSONObject labels = new JSONObject().put("OBUIAPP_Save", SAVE);
 
-    ClassicLabelInheritance.apply(labels, Map.of("save", "Guardar"));
+    ClassicLabelInheritance.apply(labels, Map.of("save", GUARDAR));
 
-    assertEquals("Save", labels.getString("OBUIAPP_Save"));
+    assertEquals(SAVE, labels.getString("OBUIAPP_Save"));
   }
 
   /** A text that already has its own translation does not match a Classic base text. */
   @Test
   void aTextWithItsOwnTranslationIsKept() throws Exception {
-    JSONObject labels = new JSONObject().put("ETMETA_save", "Salvar");
+    JSONObject labels = new JSONObject().put(KEY_SAVE, SALVAR);
 
-    ClassicLabelInheritance.apply(labels, Map.of("save", "Guardar"));
+    ClassicLabelInheritance.apply(labels, Map.of("save", GUARDAR));
 
-    assertEquals("Salvar", labels.getString("ETMETA_save"));
+    assertEquals(SALVAR, labels.getString(KEY_SAVE));
   }
 
   /** English, or no language, reads nothing. */
   @Test
   void englishAndNoLanguageDoNotReadAnything() throws Exception {
     try (MockedStatic<OBDal> dal = mockStatic(OBDal.class)) {
-      JSONObject labels = new JSONObject().put("ETMETA_save", "Save");
+      JSONObject labels = new JSONObject().put(KEY_SAVE, SAVE);
 
       ClassicLabelInheritance.inherit(labels, "en_US");
       ClassicLabelInheritance.inherit(labels, null);
 
       dal.verify(OBDal::getInstance, never());
-      assertEquals("Save", labels.getString("ETMETA_save"));
+      assertEquals(SAVE, labels.getString(KEY_SAVE));
     }
   }
 
@@ -118,8 +132,8 @@ class ClassicLabelInheritanceTest {
   @SuppressWarnings("unchecked")
   void readsTheTranslationsOfClassicByBaseText() {
     OBQuery<MessageTrl> query = mock(OBQuery.class);
-    List<MessageTrl> rows = List.of(translation("Save", "Guardar"), translation("Save", "Salvar"),
-        translation("Cancel", " "), translation("Close", "Cerrar"));
+    List<MessageTrl> rows = List.of(translation(SAVE, GUARDAR), translation(SAVE, SALVAR),
+        translation(CANCEL, " "), translation("Close", "Cerrar"));
     when(query.list()).thenReturn(rows);
     OBDal dalInstance = mock(OBDal.class);
     when(dalInstance.createQuery(eq(MessageTrl.class), anyString())).thenReturn(query);
@@ -128,10 +142,10 @@ class ClassicLabelInheritanceTest {
     try (MockedStatic<OBDal> dal = mockStatic(OBDal.class)) {
       dal.when(OBDal::getInstance).thenReturn(dalInstance);
 
-      Map<String, String> translations = ClassicLabelInheritance.classicTranslations("es_ES");
+      Map<String, String> translations = ClassicLabelInheritance.classicTranslations(SPANISH);
 
-      assertEquals(Map.of("save", "Guardar", "close", "Cerrar"), translations);
-      verify(query).setNamedParameter("language", "es_ES");
+      assertEquals(Map.of("save", GUARDAR, "close", "Cerrar"), translations);
+      verify(query).setNamedParameter("language", SPANISH);
       verify(query).setNamedParameter("prefix", "ETMETA_%");
     }
   }
@@ -159,16 +173,16 @@ class ClassicLabelInheritanceTest {
         invocation -> ((String) invocation.getArgument(1)).contains("translation = false") ? untranslated : classic);
     stubWidgets(dalInstance, List.of());
     Map<String, String> labels = new java.util.TreeMap<>(
-        Map.of("ETMETA_login_title", "Sign in", "ETMETA_login_hint", "Only here"));
+        Map.of(KEY_LOGIN_TITLE, "Sign in", "ETMETA_login_hint", ONLY_HERE));
 
     try (MockedStatic<OBDal> dal = mockStatic(OBDal.class)) {
       dal.when(OBDal::getInstance).thenReturn(dalInstance);
 
-      ClassicLabelInheritance.inherit(labels, "es_ES");
+      ClassicLabelInheritance.inherit(labels, SPANISH);
     }
 
-    assertEquals("Iniciar sesión", labels.get("ETMETA_login_title"));
-    assertEquals("Only here", labels.get("ETMETA_login_hint"));
+    assertEquals("Iniciar sesión", labels.get(KEY_LOGIN_TITLE));
+    assertEquals(ONLY_HERE, labels.get("ETMETA_login_hint"));
   }
 
   /** A translation row that is only an old copy of the base text is replaced by the current base text. */
@@ -176,7 +190,7 @@ class ClassicLabelInheritanceTest {
   @SuppressWarnings("unchecked")
   void aCopyOfAnOldBaseTextGivesWayToTheBaseText() throws Exception {
     Message message = mock(Message.class);
-    when(message.getSearchKey()).thenReturn("ETMETA_login_title");
+    when(message.getSearchKey()).thenReturn(KEY_LOGIN_TITLE);
     when(message.getMessageText()).thenReturn("Login");
     MessageTrl copy = mock(MessageTrl.class);
     when(copy.getMessage()).thenReturn(message);
@@ -189,15 +203,15 @@ class ClassicLabelInheritanceTest {
     when(dalInstance.createQuery(eq(MessageTrl.class), anyString())).thenAnswer(
         invocation -> ((String) invocation.getArgument(1)).contains("translation = false") ? untranslated : classic);
     stubWidgets(dalInstance, List.of());
-    JSONObject labels = new JSONObject().put("ETMETA_login_title", "Log In").put("ETMETA_other", "Other");
+    JSONObject labels = new JSONObject().put(KEY_LOGIN_TITLE, "Log In").put("ETMETA_other", "Other");
 
     try (MockedStatic<OBDal> dal = mockStatic(OBDal.class)) {
       dal.when(OBDal::getInstance).thenReturn(dalInstance);
 
-      ClassicLabelInheritance.inherit(labels, "es_ES");
+      ClassicLabelInheritance.inherit(labels, SPANISH);
     }
 
-    assertEquals("Login", labels.getString("ETMETA_login_title"));
+    assertEquals("Login", labels.getString(KEY_LOGIN_TITLE));
     assertEquals("Other", labels.getString("ETMETA_other"));
   }
 
@@ -210,7 +224,7 @@ class ClassicLabelInheritanceTest {
     when(widgetClass.getDescription()).thenReturn("Quotation status");
     WidgetClassTrl row = mock(WidgetClassTrl.class);
     when(row.getWidgetClass()).thenReturn(widgetClass);
-    when(row.getTitle()).thenReturn("Presupuestos");
+    when(row.getTitle()).thenReturn(PRESUPUESTOS);
     when(row.getDescription()).thenReturn("Quotation status");
     OBQuery<MessageTrl> messages = mock(OBQuery.class);
     when(messages.list()).thenReturn(List.of());
@@ -221,10 +235,10 @@ class ClassicLabelInheritanceTest {
     try (MockedStatic<OBDal> dal = mockStatic(OBDal.class)) {
       dal.when(OBDal::getInstance).thenReturn(dalInstance);
 
-      Map<String, String> translations = ClassicLabelInheritance.classicTranslations("es_ES");
+      Map<String, String> translations = ClassicLabelInheritance.classicTranslations(SPANISH);
 
-      assertEquals(Map.of("quotations", "Presupuestos"), translations);
-      assertEquals("Presupuestos", ClassicLabelInheritance.translate("Quotations", translations));
+      assertEquals(Map.of("quotations", PRESUPUESTOS), translations);
+      assertEquals(PRESUPUESTOS, ClassicLabelInheritance.translate("Quotations", translations));
       assertEquals(null, ClassicLabelInheritance.translate(null, translations));
     }
   }
@@ -234,11 +248,11 @@ class ClassicLabelInheritanceTest {
   @SuppressWarnings("unchecked")
   void aTextTakesTheTranslationOfAnotherMessageOfTheUi() {
     OBQuery<MessageTrl> classic = mock(OBQuery.class);
-    List<MessageTrl> classicRows = List.of(translation("Cancel", "Cancelar"));
+    List<MessageTrl> classicRows = List.of(translation(CANCEL, CANCELAR));
     when(classic.list()).thenReturn(classicRows);
     OBQuery<MessageTrl> ui = mock(OBQuery.class);
-    List<MessageTrl> uiRows = List.of(translation("Notifications", "Notificaciones"),
-        translation("Cancel", "Anular"));
+    List<MessageTrl> uiRows = List.of(translation(NOTIFICATIONS, "Notificaciones"),
+        translation(CANCEL, "Anular"));
     when(ui.list()).thenReturn(uiRows);
     OBDal dalInstance = mock(OBDal.class);
     when(dalInstance.createQuery(eq(MessageTrl.class), anyString())).thenAnswer(
@@ -248,11 +262,11 @@ class ClassicLabelInheritanceTest {
     try (MockedStatic<OBDal> dal = mockStatic(OBDal.class)) {
       dal.when(OBDal::getInstance).thenReturn(dalInstance);
 
-      Map<String, String> translations = ClassicLabelInheritance.forLanguage("es_ES");
+      Map<String, String> translations = ClassicLabelInheritance.forLanguage(SPANISH);
 
-      assertEquals("Notificaciones", ClassicLabelInheritance.translate("Notifications", translations));
-      assertEquals("Cancelar", ClassicLabelInheritance.translate("Cancel", translations));
-      assertEquals("Notifications", ClassicLabelInheritance.translate("Notifications",
+      assertEquals("Notificaciones", ClassicLabelInheritance.translate(NOTIFICATIONS, translations));
+      assertEquals(CANCELAR, ClassicLabelInheritance.translate(CANCEL, translations));
+      assertEquals(NOTIFICATIONS, ClassicLabelInheritance.translate(NOTIFICATIONS,
           ClassicLabelInheritance.forLanguage("en_US")));
     }
   }
@@ -262,8 +276,8 @@ class ClassicLabelInheritanceTest {
   @SuppressWarnings("unchecked")
   void theMostFrequentTranslationWinsWhenClassicMessagesDisagree() {
     OBQuery<MessageTrl> query = mock(OBQuery.class);
-    List<MessageTrl> rows = List.of(translation("New", "Nueva"), translation("New", "Nuevo"),
-        translation("New", "Nuevo"));
+    List<MessageTrl> rows = List.of(translation("New", "Nueva"), translation("New", NUEVO),
+        translation("New", NUEVO));
     when(query.list()).thenReturn(rows);
     OBDal dalInstance = mock(OBDal.class);
     when(dalInstance.createQuery(eq(MessageTrl.class), anyString())).thenReturn(query);
@@ -272,7 +286,7 @@ class ClassicLabelInheritanceTest {
     try (MockedStatic<OBDal> dal = mockStatic(OBDal.class)) {
       dal.when(OBDal::getInstance).thenReturn(dalInstance);
 
-      assertEquals("Nuevo", ClassicLabelInheritance.classicTranslations("es_ES").get("new"));
+      assertEquals(NUEVO, ClassicLabelInheritance.classicTranslations(SPANISH).get("new"));
     }
   }
 
@@ -281,7 +295,7 @@ class ClassicLabelInheritanceTest {
   @SuppressWarnings("unchecked")
   void theNameOfTheProductIsNotInherited() {
     OBQuery<MessageTrl> query = mock(OBQuery.class);
-    List<MessageTrl> rows = List.of(translation("Etendo", "Mi Openbravo"), translation("Cancel", "Cancelar"));
+    List<MessageTrl> rows = List.of(translation("Etendo", "Mi Openbravo"), translation(CANCEL, CANCELAR));
     when(query.list()).thenReturn(rows);
     OBDal dalInstance = mock(OBDal.class);
     when(dalInstance.createQuery(eq(MessageTrl.class), anyString())).thenReturn(query);
@@ -290,10 +304,30 @@ class ClassicLabelInheritanceTest {
     try (MockedStatic<OBDal> dal = mockStatic(OBDal.class)) {
       dal.when(OBDal::getInstance).thenReturn(dalInstance);
 
-      Map<String, String> inherited = ClassicLabelInheritance.classicTranslations("es_ES");
+      Map<String, String> inherited = ClassicLabelInheritance.classicTranslations(SPANISH);
 
       assertEquals(null, inherited.get("etendo"));
-      assertEquals("Cancelar", inherited.get("cancel"));
+      assertEquals(CANCELAR, inherited.get("cancel"));
+    }
+  }
+
+  /** The language of the request comes from the context of the user, and there is none without a context or language. */
+  @Test
+  void theCurrentLanguageComesFromTheContextOfTheUser() {
+    OBContext context = mock(OBContext.class);
+    Language language = mock(Language.class);
+    when(language.getLanguage()).thenReturn(SPANISH);
+
+    try (MockedStatic<OBContext> obContext = mockStatic(OBContext.class)) {
+      obContext.when(OBContext::getOBContext).thenReturn(null);
+      assertEquals(null, ClassicLabelInheritance.currentLanguage());
+
+      obContext.when(OBContext::getOBContext).thenReturn(context);
+      when(context.getLanguage()).thenReturn(null);
+      assertEquals(null, ClassicLabelInheritance.currentLanguage());
+
+      when(context.getLanguage()).thenReturn(language);
+      assertEquals(SPANISH, ClassicLabelInheritance.currentLanguage());
     }
   }
 }

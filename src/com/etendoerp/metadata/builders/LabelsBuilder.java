@@ -21,7 +21,6 @@ import org.codehaus.jettison.json.JSONException;
 import org.codehaus.jettison.json.JSONObject;
 import org.openbravo.base.weld.WeldUtils;
 import org.openbravo.client.kernel.I18NComponent;
-import org.openbravo.dal.core.OBContext;
 
 /**
  * Builds a JSON object containing all internationalization labels. The texts of the new UI inherit the translations
@@ -36,13 +35,8 @@ public class LabelsBuilder extends Builder {
             result.put(label.getKey(), label.getValue());
         }
 
-        ClassicLabelInheritance.inherit(result, currentLanguage());
+        ClassicLabelInheritance.inherit(result, ClassicLabelInheritance.currentLanguage());
 
         return result;
-    }
-
-    private static String currentLanguage() {
-        OBContext context = OBContext.getOBContext();
-        return context == null || context.getLanguage() == null ? null : context.getLanguage().getLanguage();
     }
 }

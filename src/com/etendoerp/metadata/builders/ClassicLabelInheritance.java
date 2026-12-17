@@ -45,6 +45,8 @@ import org.openbravo.model.ad.ui.MessageTrl;
 public final class ClassicLabelInheritance {
   static final String UI_KEY_PREFIX = "ETMETA_";
   static final String DEFAULT_LANGUAGE = "en_US";
+  private static final String PREFIX_PARAMETER = "prefix";
+  private static final String LANGUAGE_PARAMETER = "language";
   /**
    * Base texts that are never inherited, because they are names that must not be translated: Classic translates its
    * start page title "Etendo" as "Mi Openbravo", and that must not become the name of the new UI.
@@ -74,6 +76,13 @@ public final class ClassicLabelInheritance {
 
   /**
    * Puts back the base text of the texts whose translation row is only a copy of an old base text.
+   *
+   * @param labels
+   *     the labels by search key; changed in place
+   * @param baseTexts
+   *     the base text by search key, as {@link #untranslatedBaseTexts(String)} gives it
+   * @throws JSONException
+   *     if a label cannot be written
    */
   static void restoreBaseTexts(JSONObject labels, Map<String, String> baseTexts) throws JSONException {
     for (Map.Entry<String, String> base : baseTexts.entrySet()) {
@@ -100,8 +109,8 @@ public final class ClassicLabelInheritance {
         .createQuery(MessageTrl.class,
             "message.searchKey like :prefix and message.active = true and active = true"
                 + " and language.language = :language and translation = false");
-    query.setNamedParameter("prefix", UI_KEY_PREFIX + "%");
-    query.setNamedParameter("language", language);
+    query.setNamedParameter(PREFIX_PARAMETER, UI_KEY_PREFIX + "%");
+    query.setNamedParameter(LANGUAGE_PARAMETER, language);
 
     Map<String, String> baseTexts = new HashMap<>();
     for (MessageTrl row : query.list()) {
@@ -111,7 +120,9 @@ public final class ClassicLabelInheritance {
   }
 
   /**
-   * The language of the user of the current request, or {@code null} when there is no context.
+   * The language of the user of the current request.
+   *
+   * @return the language code, or {@code null} when there is no context
    */
   public static String currentLanguage() {
     OBContext context = OBContext.getOBContext();
@@ -146,6 +157,10 @@ public final class ClassicLabelInheritance {
   /**
    * The translations of the texts of the new UI ({@code ETMETA_*}) into the language, by normalized base text, for the
    * texts that have no Classic equivalent. The lowest search key wins when two messages share a base text.
+   *
+   * @param language
+   *     the language code
+   * @return the translation by normalized base text
    */
   static Map<String, String> uiTranslations(String language) {
     OBQuery<MessageTrl> query = OBDal.getInstance()
@@ -153,8 +168,8 @@ public final class ClassicLabelInheritance {
             "message.searchKey like :prefix and message.active = true and active = true and translation = true"
                 + " and language.language = :language and messageText <> message.messageText"
                 + " order by message.searchKey");
-    query.setNamedParameter("prefix", UI_KEY_PREFIX + "%");
-    query.setNamedParameter("language", language);
+    query.setNamedParameter(PREFIX_PARAMETER, UI_KEY_PREFIX + "%");
+    query.setNamedParameter(LANGUAGE_PARAMETER, language);
 
     Map<String, String> translations = new HashMap<>();
     for (MessageTrl translation : query.list()) {
@@ -168,6 +183,10 @@ public final class ClassicLabelInheritance {
 
   /**
    * The Classic translations of the language, or none for English or when there is no language.
+   *
+   * @param language
+   *     the language code, for example {@code es_ES}
+   * @return the translation by normalized base text; empty for English or a blank language
    */
   public static Map<String, String> forLanguage(String language) {
     if (isEnglishOrBlank(language)) {
@@ -181,6 +200,12 @@ public final class ClassicLabelInheritance {
 
   /**
    * The Classic translation of a text, or the text itself when Classic has none for it.
+   *
+   * @param text
+   *     the base text; may be {@code null}
+   * @param translations
+   *     the translations by normalized base text, as {@link #forLanguage(String)} gives them
+   * @return the translated text, the same text when there is no translation, or {@code null} for a {@code null} text
    */
   public static String translate(String text, Map<String, String> translations) {
     if (text == null) {
@@ -192,6 +217,13 @@ public final class ClassicLabelInheritance {
 
   /**
    * Applies a map of Classic translations, by normalized base text, to the labels of the new UI.
+   *
+   * @param labels
+   *     the labels by search key; changed in place
+   * @param translations
+   *     the translations by normalized base text
+   * @throws JSONException
+   *     if a label cannot be written
    */
   static void apply(JSONObject labels, Map<String, String> translations) throws JSONException {
     if (translations.isEmpty()) {
@@ -216,6 +248,10 @@ public final class ClassicLabelInheritance {
    * base text. Only translations that differ from the base text count. When two Classic messages share a base text,
    * the most frequent translation wins, and the one of the lowest search key on a tie, so the answer does not change
    * between calls.
+   *
+   * @param language
+   *     the language code
+   * @return the translation by normalized base text
    */
   static Map<String, String> classicTranslations(String language) {
     OBQuery<MessageTrl> query = OBDal.getInstance()
@@ -223,8 +259,8 @@ public final class ClassicLabelInheritance {
             "message.searchKey not like :prefix and message.active = true and active = true"
                 + " and language.language = :language and messageText <> message.messageText"
                 + " order by message.searchKey");
-    query.setNamedParameter("prefix", UI_KEY_PREFIX + "%");
-    query.setNamedParameter("language", language);
+    query.setNamedParameter(PREFIX_PARAMETER, UI_KEY_PREFIX + "%");
+    query.setNamedParameter(LANGUAGE_PARAMETER, language);
 
     // Several Classic messages can share a base text with different translations ("New" is "Nueva" for an alert
     // status and "Nuevo" for the rest): the most frequent translation wins, and the one of the lowest search key on a tie.
@@ -250,7 +286,7 @@ public final class ClassicLabelInheritance {
   private static void addWidgetTexts(Map<String, String> translations, String language) {
     OBQuery<WidgetClassTrl> query = OBDal.getInstance()
         .createQuery(WidgetClassTrl.class, "active = true and language.language = :language");
-    query.setNamedParameter("language", language);
+    query.setNamedParameter(LANGUAGE_PARAMETER, language);
     for (WidgetClassTrl row : query.list()) {
       addIfTranslated(translations, row.getWidgetClass().getWidgetTitle(), row.getTitle());
       addIfTranslated(translations, row.getWidgetClass().getDescription(), row.getDescription());

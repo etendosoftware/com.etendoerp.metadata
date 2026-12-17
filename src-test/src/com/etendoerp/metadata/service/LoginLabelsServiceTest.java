@@ -44,6 +44,9 @@ import org.openbravo.model.ad.ui.MessageTrl;
  * Tests {@link LoginLabelsService}: the texts of the login screen, answered before the user logs in.
  */
 class LoginLabelsServiceTest {
+    private static final String SPANISH = "es_ES";
+    private static final String SIGN_IN = "Sign in";
+
     private static final String TITLE_KEY = "ETMETA_login_title";
     private static final String SUBTITLE_KEY = "ETMETA_login_subtitle";
 
@@ -109,7 +112,7 @@ class LoginLabelsServiceTest {
         OBQuery<Language> query = stubQuery(Language.class, List.of());
         when(query.uniqueResult()).thenReturn(mock(Language.class));
 
-        assertEquals("es_ES", LoginLabelsService.resolveLanguage("es_ES"));
+        assertEquals(SPANISH, LoginLabelsService.resolveLanguage(SPANISH));
     }
 
     /**
@@ -128,10 +131,10 @@ class LoginLabelsServiceTest {
      */
     @Test
     void readLabelsAnswersTheTranslationOverTheBaseText() {
-        stubQuery(Message.class, List.of(message(TITLE_KEY, "Sign in"), message(SUBTITLE_KEY, "Welcome")));
+        stubQuery(Message.class, List.of(message(TITLE_KEY, SIGN_IN), message(SUBTITLE_KEY, "Welcome")));
         stubQuery(MessageTrl.class, List.of(translation(TITLE_KEY, "Iniciar sesión")));
 
-        Map<String, String> labels = LoginLabelsService.readLabels("es_ES");
+        Map<String, String> labels = LoginLabelsService.readLabels(SPANISH);
 
         assertEquals("Iniciar sesión", labels.get(TITLE_KEY));
         assertEquals("Welcome", labels.get(SUBTITLE_KEY));
@@ -143,7 +146,7 @@ class LoginLabelsServiceTest {
      */
     @Test
     void readLabelsReadsOnlyTheBaseMessagesAndTheirTranslations() {
-        OBQuery<Message> baseQuery = stubQuery(Message.class, List.of(message(TITLE_KEY, "Sign in")));
+        OBQuery<Message> baseQuery = stubQuery(Message.class, List.of(message(TITLE_KEY, SIGN_IN)));
         stubQuery(MessageTrl.class, List.of());
 
         LoginLabelsService.readLabels("en_US");
@@ -158,13 +161,13 @@ class LoginLabelsServiceTest {
      */
     @Test
     void readLabelsDiscardsTheKeysOutsideTheLoginPrefix() {
-        stubQuery(Message.class, List.of(message(TITLE_KEY, "Sign in"), message("ETMETAXloginXother", "Hidden"),
+        stubQuery(Message.class, List.of(message(TITLE_KEY, SIGN_IN), message("ETMETAXloginXother", "Hidden"),
                 message("ETMETA_forms_secret", "Hidden")));
         stubQuery(MessageTrl.class, List.of());
 
         Map<String, String> labels = LoginLabelsService.readLabels("en_US");
 
-        assertEquals(Map.of(TITLE_KEY, "Sign in"), labels);
+        assertEquals(Map.of(TITLE_KEY, SIGN_IN), labels);
     }
 
     /**
@@ -174,9 +177,9 @@ class LoginLabelsServiceTest {
      */
     @Test
     void toJSONAnswersAFlatObject() throws Exception {
-        JSONObject json = LoginLabelsService.toJSON(Map.of(TITLE_KEY, "Sign in"));
+        JSONObject json = LoginLabelsService.toJSON(Map.of(TITLE_KEY, SIGN_IN));
 
-        assertEquals("Sign in", json.getString(TITLE_KEY));
+        assertEquals(SIGN_IN, json.getString(TITLE_KEY));
         assertFalse(json.has(SUBTITLE_KEY));
     }
 }

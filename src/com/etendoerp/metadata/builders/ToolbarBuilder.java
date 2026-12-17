@@ -21,7 +21,6 @@ import org.codehaus.jettison.json.JSONArray;
 import org.codehaus.jettison.json.JSONException;
 import org.codehaus.jettison.json.JSONObject;
 import org.apache.commons.lang3.StringUtils;
-import org.openbravo.dal.core.OBContext;
 import org.openbravo.dal.service.OBDal;
 import org.openbravo.database.ConnectionProvider;
 import org.openbravo.erpCommon.utility.Utility;
@@ -58,8 +57,8 @@ public class ToolbarBuilder extends Builder {
     }
 
     private static String currentLanguage() {
-        OBContext context = OBContext.getOBContext();
-        return context == null || context.getLanguage() == null ? "en_US" : context.getLanguage().getLanguage();
+        return StringUtils.defaultString(ClassicLabelInheritance.currentLanguage(),
+            ClassicLabelInheritance.DEFAULT_LANGUAGE);
     }
 
     private JSONArray toolbarWindowsToJSON(Toolbar toolbar) throws JSONException {
