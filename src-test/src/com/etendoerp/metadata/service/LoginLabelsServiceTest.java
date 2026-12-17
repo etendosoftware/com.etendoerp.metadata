@@ -26,19 +26,27 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.io.PrintWriter;
+import java.io.StringWriter;
 import java.util.List;
 import java.util.Map;
+
+import javax.servlet.http.HttpServletRequest;
+import javax.servlet.http.HttpServletResponse;
 
 import org.codehaus.jettison.json.JSONObject;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.MockedStatic;
+import org.openbravo.dal.core.OBContext;
 import org.openbravo.dal.service.OBDal;
 import org.openbravo.dal.service.OBQuery;
 import org.openbravo.model.ad.system.Language;
 import org.openbravo.model.ad.ui.Message;
 import org.openbravo.model.ad.ui.MessageTrl;
+
+import com.etendoerp.metadata.utils.Utils;
 
 /**
  * Tests {@link LoginLabelsService}: the texts of the login screen, answered before the user logs in.
@@ -181,5 +189,38 @@ class LoginLabelsServiceTest {
 
         assertEquals(SIGN_IN, json.getString(TITLE_KEY));
         assertFalse(json.has(SUBTITLE_KEY));
+    }
+
+    /**
+     * The service answers the texts of the login screen as JSON, in the language that was asked for, and leaves the
+     * administrator mode as it found it.
+     *
+     * @throws Exception if the response cannot be read
+     */
+    @Test
+    void processAnswersTheLoginTextsOfTheRequestedLanguage() throws Exception {
+        HttpServletRequest request = mock(HttpServletRequest.class);
+        HttpServletResponse response = mock(HttpServletResponse.class);
+        StringWriter body = new StringWriter();
+        when(response.getWriter()).thenReturn(new PrintWriter(body));
+        Language english = mock(Language.class);
+        OBQuery<Language> languages = stubQuery(Language.class, List.of(english));
+        when(languages.uniqueResult()).thenReturn(english);
+        stubQuery(Message.class, List.of(message(TITLE_KEY, SIGN_IN)));
+        stubQuery(MessageTrl.class, List.of());
+
+        try (MockedStatic<Utils> utils = mockStatic(Utils.class);
+            MockedStatic<OBContext> context = mockStatic(OBContext.class)) {
+            utils.when(() -> Utils.getRequestData(request))
+                .thenReturn(new JSONObject().put("language", LoginLabelsService.DEFAULT_LANGUAGE));
+
+            new LoginLabelsService(request, response).process();
+
+            context.verify(OBContext::restorePreviousMode);
+        } finally {
+            MetadataService.clear();
+        }
+
+        assertEquals(SIGN_IN, new JSONObject(body.toString()).getString(TITLE_KEY));
     }
 }

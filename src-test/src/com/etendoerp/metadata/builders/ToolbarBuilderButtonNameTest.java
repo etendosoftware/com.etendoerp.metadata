@@ -58,6 +58,16 @@ class ToolbarBuilderButtonNameTest {
   }
 
   @Test
+  void keepsTheStoredNameWhenTheMessageIsEmpty() {
+    ConnectionProvider connection = mock(ConnectionProvider.class);
+    try (MockedStatic<Utility> utility = Mockito.mockStatic(Utility.class)) {
+      utility.when(() -> Utility.messageBD(connection, KEY, SPANISH, false)).thenReturn(" ");
+
+      assertEquals(NEW_RECORD, ToolbarBuilder.resolveButtonName(connection, "NEW", SPANISH, NEW_RECORD));
+    }
+  }
+
+  @Test
   void keepsTheStoredNameWhenTheButtonHasNoAction() {
     assertEquals("Custom", ToolbarBuilder.resolveButtonName(mock(ConnectionProvider.class), null, SPANISH, "Custom"));
   }

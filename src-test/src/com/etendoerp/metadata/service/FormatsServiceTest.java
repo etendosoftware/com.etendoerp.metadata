@@ -22,12 +22,17 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockConstruction;
+import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.util.Map;
+import java.util.Properties;
 
+import javax.servlet.ServletContext;
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
 
@@ -36,7 +41,11 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.MockedConstruction;
+import org.mockito.MockedStatic;
+import org.openbravo.base.ConfigParameters;
+import org.openbravo.base.secureApp.LoginUtils;
 import org.openbravo.base.secureApp.VariablesSecureApp;
+import org.openbravo.base.session.OBPropertiesProvider;
 
 /**
  * Tests {@link FormatsService}: the number masks of the installation, as the session of the user holds them.
@@ -169,5 +178,53 @@ class FormatsServiceTest {
 
         assertFalse(formats.has("dateFormat"));
         assertFalse(formats.has("dateTimeFormat"));
+    }
+
+    /**
+     * A session that never went through the Classic servlets does not hold the number formats: they are read once
+     * from {@code Format.xml}, and not again when the session already has them.
+     */
+    @Test
+    void theNumberFormatsAreReadOnlyWhenTheSessionHasNone() {
+        ServletContext servletContext = mock(ServletContext.class);
+        when(request.getServletContext()).thenReturn(servletContext);
+        ConfigParameters parameters = mock(ConfigParameters.class);
+        when(parameters.getFormatPath()).thenReturn("/formats");
+        VariablesSecureApp vars = mock(VariablesSecureApp.class);
+        when(vars.getSessionValue("#FORMATOUTPUT|EURORELATION")).thenReturn("", AMOUNT_MASK);
+
+        try (MockedStatic<ConfigParameters> config = mockStatic(ConfigParameters.class);
+            MockedStatic<LoginUtils> login = mockStatic(LoginUtils.class)) {
+            config.when(() -> ConfigParameters.retrieveFrom(servletContext)).thenReturn(parameters);
+            FormatsService service = new FormatsService(request, response);
+
+            service.loadNumberFormats(vars);
+            service.loadNumberFormats(vars);
+
+            login.verify(() -> LoginUtils.readNumberFormat(vars, "/formats"), times(1));
+        }
+    }
+
+    /**
+     * A date pattern the session holds is used; when it holds none, the one of {@code Openbravo.properties} is.
+     */
+    @Test
+    void theDatePatternComesFromTheSessionOrFromTheProperties() {
+        VariablesSecureApp vars = mock(VariablesSecureApp.class);
+        when(vars.getSessionValue("session")).thenReturn("dd-MM-yyyy");
+        when(vars.getSessionValue("empty")).thenReturn(" ");
+        Properties properties = new Properties();
+        properties.setProperty("dateFormat.java", "dd/MM/yyyy");
+        OBPropertiesProvider provider = mock(OBPropertiesProvider.class);
+        when(provider.getOpenbravoProperties()).thenReturn(properties);
+        FormatsService service = new FormatsService(request, response);
+
+        try (MockedStatic<OBPropertiesProvider> obProperties = mockStatic(OBPropertiesProvider.class)) {
+            obProperties.when(OBPropertiesProvider::getInstance).thenReturn(provider);
+
+            assertEquals("dd-MM-yyyy", service.dateFormat(vars, "session", "dateFormat.java"));
+            assertEquals("dd/MM/yyyy", service.dateFormat(vars, "empty", "dateFormat.java"));
+            assertEquals(null, service.dateFormat(vars, "empty", "unknown"));
+        }
     }
 }

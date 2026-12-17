@@ -330,4 +330,34 @@ class ClassicLabelInheritanceTest {
       assertEquals(SPANISH, ClassicLabelInheritance.currentLanguage());
     }
   }
+
+  /** The login texts that are only an old copy of the base text go back to the base text, even without translations. */
+  @Test
+  @SuppressWarnings("unchecked")
+  void theLoginTextsGoBackToTheBaseTextWhenThereIsNoTranslation() {
+    Message message = mock(Message.class);
+    when(message.getSearchKey()).thenReturn(KEY_LOGIN_TITLE);
+    when(message.getMessageText()).thenReturn("Login");
+    MessageTrl copy = mock(MessageTrl.class);
+    when(copy.getMessage()).thenReturn(message);
+    OBQuery<MessageTrl> untranslated = mock(OBQuery.class);
+    List<MessageTrl> copies = List.of(copy);
+    when(untranslated.list()).thenReturn(copies);
+    OBQuery<MessageTrl> none = mock(OBQuery.class);
+    when(none.list()).thenReturn(List.of());
+    OBDal dalInstance = mock(OBDal.class);
+    when(dalInstance.createQuery(eq(MessageTrl.class), anyString())).thenAnswer(
+        invocation -> ((String) invocation.getArgument(1)).contains("translation = false") ? untranslated : none);
+    stubWidgets(dalInstance, List.of());
+    Map<String, String> labels = new java.util.TreeMap<>(Map.of(KEY_LOGIN_TITLE, "Log In", "ETMETA_login_x", SAVE));
+
+    try (MockedStatic<OBDal> dal = mockStatic(OBDal.class)) {
+      dal.when(OBDal::getInstance).thenReturn(dalInstance);
+
+      ClassicLabelInheritance.inherit(labels, SPANISH);
+    }
+
+    assertEquals("Login", labels.get(KEY_LOGIN_TITLE));
+    assertEquals(SAVE, labels.get("ETMETA_login_x"));
+  }
 }
