@@ -18,6 +18,7 @@
 package com.etendoerp.metadata.service;
 
 import java.io.IOException;
+import java.util.Arrays;
 import java.util.List;
 
 import javax.servlet.ServletException;
@@ -28,6 +29,7 @@ import org.codehaus.jettison.json.JSONArray;
 import org.codehaus.jettison.json.JSONObject;
 import org.hibernate.criterion.Restrictions;
 import org.openbravo.base.exception.OBException;
+import org.openbravo.base.exception.OBSecurityException;
 import org.openbravo.base.model.Entity;
 import org.openbravo.base.model.ModelProvider;
 import org.openbravo.base.structure.BaseOBObject;
@@ -48,6 +50,10 @@ public abstract class EmailBaseService extends MetadataService {
 
     protected static final String KEY_SUCCESS = "success";
     protected static final String KEY_MESSAGE = "message";
+    protected static final String NOT_EMAILABLE_MESSAGE =
+            "Only completed or closed documents can be sent via email.";
+    protected static final String NOT_AUTHORIZED_MESSAGE =
+            "You are not authorized to access this record.";
 
     /**
      * @param request  the incoming HTTP request
@@ -138,10 +144,8 @@ public abstract class EmailBaseService extends MetadataService {
             return null;
         }
 
-        Object docStatus = getDocumentStatus(dataRecord);
-        if (docStatus != null && !docStatus.equals("CO") && !docStatus.equals("CL")) {
-            respond(result, false,
-                    "Only completed or closed documents can be sent via email.");
+        if (!isEmailableStatus(dataRecord)) {
+            respond(result, false, NOT_EMAILABLE_MESSAGE);
             return null;
         }
 
@@ -263,6 +267,71 @@ public abstract class EmailBaseService extends MetadataService {
             status = readProperty(dataRecord, "docstatus");
         }
         return status;
+    }
+
+    /**
+     * Builds the name of the document report shown in the email modal and used for the generated
+     * PDF attachment: {@code Report<TableName>_<documentNo>.pdf}.
+     *
+     * @param tab        the tab the record belongs to
+     * @param dataRecord the ERP record
+     * @return the report file name, or empty string when it cannot be resolved
+     */
+    protected String getReportFileName(Tab tab, BaseOBObject dataRecord) {
+        if (dataRecord == null) return "";
+        try {
+            String tableName  = tab.getTable().getName();
+            Object docNo      = dataRecord.getEntity().hasProperty("documentNo")
+                    ? dataRecord.get("documentNo") : null;
+            String documentNo = docNo == null ? "" : docNo.toString().trim();
+            return "Report" + tableName + "_" + documentNo + ".pdf";
+        } catch (Exception ex) { return ""; }
+    }
+
+    /**
+     * Checks the document status rule shared by the email services: a document can be emailed
+     * only when it is completed or closed. Records without a status (not documents) are allowed.
+     *
+     * @param dataRecord the ERP record
+     * @return {@code true} if the record has no status or its status is CO or CL
+     */
+    protected boolean isEmailableStatus(BaseOBObject dataRecord) {
+        Object docStatus = getDocumentStatus(dataRecord);
+        return docStatus == null || "CO".equals(docStatus) || "CL".equals(docStatus);
+    }
+
+    /**
+     * Checks that the current user may read the record. The services run in admin mode, which
+     * makes the DAL skip its own access checks, so they are done explicitly here against the
+     * user's role (the user context stays the same under admin mode):
+     * <ul>
+     * <li>the entity is readable by the role ({@code checkReadableAccess}, ignores admin mode),</li>
+     * <li>the record access checker, when one is set, allows reading the record,</li>
+     * <li>the record's client is one of the readable clients of the role,</li>
+     * <li>the record's organization is one of the readable organizations of the role.</li>
+     * </ul>
+     *
+     * @param dataRecord the ERP record
+     * @return {@code true} if the current user is allowed to read the record
+     */
+    protected boolean isReadableByCurrentUser(BaseOBObject dataRecord) {
+        try {
+            OBContext context = OBContext.getOBContext();
+            context.getEntityAccessChecker().checkReadableAccess(dataRecord.getEntity());
+            if (context.getRecordAccessChecker() != null
+                    && !Boolean.TRUE.equals(context.getRecordAccessChecker().canRead(dataRecord))) {
+                return false;
+            }
+            return isIdIn(readProperty(dataRecord, "client"), context.getReadableClients())
+                    && isIdIn(readProperty(dataRecord, "organization"), context.getReadableOrganizations());
+        } catch (OBSecurityException ex) {
+            return false;
+        }
+    }
+
+    private boolean isIdIn(Object property, String[] readableIds) {
+        if (!(property instanceof BaseOBObject)) return true;
+        return Arrays.asList(readableIds).contains(((BaseOBObject) property).getId());
     }
 
     /**
