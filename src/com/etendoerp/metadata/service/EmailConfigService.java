@@ -144,16 +144,6 @@ public class EmailConfigService extends EmailBaseService {
         } catch (Exception ex) { return ""; }
     }
 
-    private String getReportFileName(Tab tab, BaseOBObject dataRecord) {
-        if (dataRecord == null) return "";
-        try {
-            String tableName  = tab.getTable().getName();
-            String documentNo = dataRecord.getEntity().hasProperty(DOCUMENT_NO)
-                    ? safeStr(dataRecord.get(DOCUMENT_NO)) : "";
-            return "Report" + tableName + "_" + documentNo + ".pdf";
-        } catch (Exception ex) { return ""; }
-    }
-
     private String getDocumentTypeId(BaseOBObject dataRecord) {
         if (dataRecord == null || !dataRecord.getEntity().hasProperty("documentType")) return null;
         try {

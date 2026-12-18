@@ -24,7 +24,6 @@ import static org.junit.Assert.*;
 import static org.mockito.Mockito.*;
 
 import java.io.File;
-import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.FileAttribute;
@@ -42,6 +41,7 @@ import org.codehaus.jettison.json.JSONObject;
 import org.junit.Before;
 import org.junit.Test;
 import org.openbravo.base.exception.OBException;
+import org.openbravo.base.structure.BaseOBObject;
 import org.openbravo.dal.service.OBDal;
 import org.openbravo.model.ad.ui.Tab;
 import org.openbravo.model.common.enterprise.EmailServerConfiguration;
@@ -84,6 +84,12 @@ public class EmailSendServiceTest extends BaseMetadataServiceTest {
             return smtpConfig;
         }
 
+        /** The arbitrary record these tests pick is not tied to the test role's access. */
+        @Override
+        protected boolean isReadableByCurrentUser(BaseOBObject dataRecord) {
+            return true;
+        }
+
         @Override
         protected void sendEmail(Map<String, String> params, List<String> recordAttachmentIds,
                 List<File> tempFiles, EmailServerConfiguration emailConfig) throws Exception {
@@ -92,6 +98,7 @@ public class EmailSendServiceTest extends BaseMetadataServiceTest {
             }
         }
     }
+
 
     private static final String PARAM_SUBJECT             = "subject";
     private static final String PARAM_TO                  = "to";
@@ -543,6 +550,10 @@ public class EmailSendServiceTest extends BaseMetadataServiceTest {
             @Override
             protected org.openbravo.base.structure.BaseOBObject resolveRecord(Tab tab, String recordId) {
                 return mockRecord;
+            }
+            @Override
+            protected boolean isReadableByCurrentUser(org.openbravo.base.structure.BaseOBObject dataRecord) {
+                return true;
             }
             @Override
             protected EmailServerConfiguration getSmtpConfig(Organization org) {

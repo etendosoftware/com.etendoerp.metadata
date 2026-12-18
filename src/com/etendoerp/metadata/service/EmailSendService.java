@@ -40,17 +40,30 @@ import org.apache.commons.fileupload.disk.DiskFileItemFactory;
 import org.apache.commons.fileupload.servlet.ServletFileUpload;
 import org.apache.commons.lang3.StringUtils;
 import org.codehaus.jettison.json.JSONObject;
+import org.openbravo.base.ConfigParameters;
+import org.openbravo.base.exception.OBException;
 import org.openbravo.base.model.Entity;
 import org.openbravo.base.model.ModelProvider;
+import org.openbravo.base.secureApp.VariablesSecureApp;
 import org.openbravo.base.session.OBPropertiesProvider;
 import org.openbravo.base.structure.BaseOBObject;
+import org.openbravo.client.application.report.ReportingUtils;
+import org.openbravo.client.application.report.ReportingUtils.ExportType;
 import org.openbravo.dal.core.OBContext;
 import org.openbravo.dal.service.OBDal;
+import org.openbravo.database.ConnectionProvider;
 import org.openbravo.erpCommon.utility.poc.EmailInfo;
 import org.openbravo.erpCommon.utility.poc.EmailManager;
+import org.openbravo.erpCommon.utility.reporting.DocumentType;
+import org.openbravo.erpCommon.utility.reporting.Report;
+import org.openbravo.erpCommon.utility.reporting.ReportManager;
 import org.openbravo.model.ad.ui.Tab;
 import org.openbravo.model.common.enterprise.EmailServerConfiguration;
 import org.openbravo.model.common.enterprise.Organization;
+import org.openbravo.model.common.order.Order;
+import org.openbravo.service.db.DalConnectionProvider;
+
+import net.sf.jasperreports.engine.JasperPrint;
 
 /**
  * Sends an email for an Order or Invoice record using EmailManager.
@@ -68,6 +81,11 @@ public class EmailSendService extends EmailBaseService {
     private static final String TEMPLATE_ID      = "templateId";
     private static final String RECORD_ID_PARAM  = "recordId";
     private static final String TAB_ID_PARAM     = "tabId";
+    private static final String ARCHIVE_YES      = "Y";
+    private static final String DEFAULT_TEMPLATE = "default";
+    private static final String INP_TAB_ID       = "inpTabId";
+    private static final String ORDER_TABLE      = "C_ORDER";
+    private static final String QUOTATION_TYPE   = "OB";
 
     /**
      * Creates a new EmailSendService for the given request/response pair.
@@ -114,6 +132,16 @@ public class EmailSendService extends EmailBaseService {
                 return;
             }
 
+            if (!isReadableByCurrentUser(dataRecord)) {
+                respond(result, false, NOT_AUTHORIZED_MESSAGE);
+                return;
+            }
+
+            if (!isEmailableStatus(dataRecord)) {
+                respond(result, false, NOT_EMAILABLE_MESSAGE);
+                return;
+            }
+
             Organization org = resolveOrganization(dataRecord);
             EmailServerConfiguration emailConfig = getSmtpConfig(org);
 
@@ -122,6 +150,16 @@ public class EmailSendService extends EmailBaseService {
                 return;
             }
 
+            DocumentType reportType = resolveReportDocumentType(tab, dataRecord);
+            if (reportType == null) {
+                logger.warn("[EmailSend] No report available for the table of tab {}; sending without it.",
+                        tab.getId());
+            } else {
+                if (tempDir == null) {
+                    tempDir = createSecureTempDir();
+                }
+                attachGeneratedReport(reportType, tab, dataRecord, params, tempFiles, tempDir);
+            }
             sendEmail(params, recordAttachmentIds, tempFiles, emailConfig);
             result.put(KEY_SUCCESS, true);
             write(result);
@@ -226,6 +264,116 @@ public class EmailSendService extends EmailBaseService {
             return false;
         }
         return true;
+    }
+
+    // ── Report generation ──────────────────────────────────────────────────────
+
+    /**
+     * Generates the PDF of the record's document, as Classic does when emailing a document, and
+     * adds it to the files to attach. A failure is not swallowed: the email must not go out
+     * without the report the user expects, so it is reported to the caller.
+     *
+     * @param documentType the Classic document type of the record
+     * @param tab          the tab the record belongs to
+     * @param dataRecord   the record to print
+     * @param params       the request parameters ({@code archive}, {@code templateId}, {@code recordId})
+     * @param tempFiles    the files to attach and clean up; the PDF is added on success
+     * @param tempDir      the secure temp directory the PDF is written to
+     * @throws OBException if the report cannot be generated (no template, draft document, ...)
+     */
+    protected void attachGeneratedReport(DocumentType documentType, Tab tab, BaseOBObject dataRecord,
+            Map<String, String> params, List<File> tempFiles, Path tempDir) {
+        File target = new File(tempDir.toFile(), toSafeFileName(getReportFileName(tab, dataRecord)));
+        try {
+            generateReportPdf(documentType, tab, params.get(RECORD_ID_PARAM), params.get(TEMPLATE_ID),
+                    ARCHIVE_YES.equals(params.get(ARCHIVE)), target);
+            tempFiles.add(target);
+        } catch (Exception e) {
+            logger.error("[EmailSend] Could not generate the report of record {}: {}",
+                    params.get(RECORD_ID_PARAM), e.getMessage(), e);
+            try {
+                Files.deleteIfExists(target.toPath());
+            } catch (IOException ioe) {
+                logger.debug("Could not delete partial report: {}", target.getAbsolutePath());
+            }
+            throw new OBException("Could not generate the report of the document: "
+                    + StringUtils.defaultIfBlank(e.getMessage(), e.getClass().getSimpleName()), e);
+        }
+    }
+
+    /**
+     * Resolves the Classic report document type of the tab's table.
+     *
+     * @param tab        the tab the record belongs to
+     * @param dataRecord the record, used to tell quotations from orders (both live in C_ORDER)
+     * @return the document type, or {@code null} when the table has no print support
+     */
+    protected DocumentType resolveReportDocumentType(Tab tab, BaseOBObject dataRecord) {
+        if (tab.getTable() == null || tab.getTable().getDBTableName() == null) return null;
+        String tableName = tab.getTable().getDBTableName();
+        if (ORDER_TABLE.equalsIgnoreCase(tableName)) {
+            return isQuotation(dataRecord) ? DocumentType.QUOTATION : DocumentType.SALESORDER;
+        }
+        return DocumentType.getByTableName(tableName);
+    }
+
+    private boolean isQuotation(BaseOBObject dataRecord) {
+        Object transactionDoc = readProperty(dataRecord, Order.PROPERTY_TRANSACTIONDOCUMENT);
+        if (!(transactionDoc instanceof org.openbravo.model.common.enterprise.DocumentType)) return false;
+        String soSubType = ((org.openbravo.model.common.enterprise.DocumentType) transactionDoc).getSOSubType();
+        return soSubType != null && soSubType.contains(QUOTATION_TYPE);
+    }
+
+    /**
+     * Renders the document report of a record into {@code target} using the Classic reporting
+     * classes ({@link Report}, {@link ReportManager}), with the language and number formats of
+     * the session variables the secure web services servlet already filled. When
+     * {@code archive} is set the report is also attached to the record, like Classic does.
+     *
+     * @param documentType the Classic document type to print
+     * @param tab          the tab of the record (needed by the attachment manager when archiving)
+     * @param recordId     the id of the record to print
+     * @param templateId   the selected report template, blank for the default one
+     * @param archive      whether the generated report must be archived on the record
+     * @param target       the file the PDF is written to
+     * @throws Exception if the report cannot be generated (no template, draft document, ...)
+     */
+    protected void generateReportPdf(DocumentType documentType, Tab tab, String recordId,
+            String templateId, boolean archive, File target) throws Exception {
+        ConfigParameters config = ConfigParameters.retrieveFrom(getRequest().getServletContext());
+        VariablesSecureApp vars = new VariablesSecureApp(getRequest());
+        ConnectionProvider connection = new DalConnectionProvider(false);
+        ReportManager reportManager = new ReportManager(connection, config.strFTPDirectory, null,
+                config.strBaseDesignPath, config.strDefaultDesignPath, config.prefix, false);
+        Report report = new Report(connection, documentType, recordId, vars.getLanguage(),
+                StringUtils.defaultIfBlank(templateId, DEFAULT_TEMPLATE), false,
+                Report.OutputTypeEnum.EMAIL);
+        if (report.isDraft()) {
+            throw new OBException("The document is in draft status.");
+        }
+        if (archive) {
+            vars.setSessionValue(INP_TAB_ID, tab.getId());
+            try {
+                File archived = reportManager.createAttachmentForReport(connection, report,
+                        tab.getTable().getId(), vars, ReportManager.GENERATED_BY_EMAILING);
+                Files.copy(archived.toPath(), target.toPath());
+            } finally {
+                vars.removeSessionValue(INP_TAB_ID);
+                // The report written to attach.path/tmp is no longer needed, whether the
+                // archiving worked or not.
+                if (report.getTargetDirectory() != null) {
+                    Files.deleteIfExists(new File(report.getTargetLocation()).toPath());
+                }
+            }
+        } else {
+            JasperPrint jasperPrint = reportManager.processReport(report, vars);
+            ReportingUtils.saveReport(jasperPrint, ExportType.PDF, null, target);
+        }
+    }
+
+    private String toSafeFileName(String fileName) {
+        String safe = fileName.replaceAll("[\\\\/\\x00]", "_").replace("..", "_").trim();
+        return safe.isEmpty() ? "Report.pdf" : safe;
     }
 
     // ── Email sending ──────────────────────────────────────────────────────────
