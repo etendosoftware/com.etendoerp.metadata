@@ -66,7 +66,7 @@ class TabPrintConfigTest {
         Arguments.of(ORDERS_URL, true, false),
         Arguments.of("../invoices/print.html", true, false),
         Arguments.of("../payments/print.html", true, false),
-        Arguments.of("../shipments/print.html", false, false),
+        Arguments.of("../shipments/print.html", true, false),
         Arguments.of(BPARTNER_URL, false, true),
         Arguments.of("../RptC_Remittance.pdf", false, true),
         Arguments.of("../ReportPaymentFilter.html", false, true));
