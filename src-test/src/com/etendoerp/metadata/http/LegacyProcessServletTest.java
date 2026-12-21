@@ -93,6 +93,11 @@ public class LegacyProcessServletTest extends OBBaseTest {
     private static final String ROLE_ID_VALUE = "roleId";
     private static final String CLIENT_ID_VALUE = "clientId";
     private static final String ORG_ID_VALUE = "orgId";
+    private static final String CLAIM_USER = "user";
+    private static final String CLAIM_ROLE = "role";
+    private static final String CLAIM_CLIENT = "client";
+    private static final String CLAIM_ORGANIZATION = "organization";
+    private static final String METHOD_AUTHENTICATE_WITH_TOKEN = "authenticateWithToken";
     private static final String SUBMIT_THIS_PAGE_PATTERN = "submitThisPage\\(([^)]+)\\);";
     private static final String BUILD_SHIM_SCRIPT = "buildShimScript";
     private static final String DEFAULT_NUMERIC_MASK = "#,##0.00";
@@ -652,10 +657,10 @@ public class LegacyProcessServletTest extends OBBaseTest {
         when(roleClaim.asString()).thenReturn(ROLE_ID_VALUE);
         when(clientClaim.asString()).thenReturn(CLIENT_ID_VALUE);
         when(orgClaim.asString()).thenReturn(ORG_ID_VALUE);
-        when(decodedJWT.getClaim("user")).thenReturn(userClaim);
-        when(decodedJWT.getClaim("role")).thenReturn(roleClaim);
-        when(decodedJWT.getClaim("client")).thenReturn(clientClaim);
-        when(decodedJWT.getClaim("organization")).thenReturn(orgClaim);
+        when(decodedJWT.getClaim(CLAIM_USER)).thenReturn(userClaim);
+        when(decodedJWT.getClaim(CLAIM_ROLE)).thenReturn(roleClaim);
+        when(decodedJWT.getClaim(CLAIM_CLIENT)).thenReturn(clientClaim);
+        when(decodedJWT.getClaim(CLAIM_ORGANIZATION)).thenReturn(orgClaim);
         when(mockUser.getUsername()).thenReturn("testuser");
 
         try (MockedStatic<SecureWebServicesUtils> mockedUtils = mockStatic(SecureWebServicesUtils.class);
@@ -668,7 +673,7 @@ public class LegacyProcessServletTest extends OBBaseTest {
             mockedOBDal.when(OBDal::getInstance).thenReturn(dal);
             when(dal.get(User.class, USER_ID_KEY)).thenReturn(mockUser);
 
-            invokePrivateMethod(legacyProcessServlet, "authenticateWithToken",
+            invokePrivateMethod(legacyProcessServlet, METHOD_AUTHENTICATE_WITH_TOKEN,
                     new Class<?>[] { HttpServletRequest.class, String.class },
                     request, VALID_TOKEN);
 
@@ -696,10 +701,10 @@ public class LegacyProcessServletTest extends OBBaseTest {
         when(roleClaim.asString()).thenReturn(ROLE_ID_VALUE);
         when(clientClaim.asString()).thenReturn(CLIENT_ID_VALUE);
         when(orgClaim.asString()).thenReturn(ORG_ID_VALUE);
-        when(decodedJWT.getClaim("user")).thenReturn(userClaim);
-        when(decodedJWT.getClaim("role")).thenReturn(roleClaim);
-        when(decodedJWT.getClaim("client")).thenReturn(clientClaim);
-        when(decodedJWT.getClaim("organization")).thenReturn(orgClaim);
+        when(decodedJWT.getClaim(CLAIM_USER)).thenReturn(userClaim);
+        when(decodedJWT.getClaim(CLAIM_ROLE)).thenReturn(roleClaim);
+        when(decodedJWT.getClaim(CLAIM_CLIENT)).thenReturn(clientClaim);
+        when(decodedJWT.getClaim(CLAIM_ORGANIZATION)).thenReturn(orgClaim);
         when(mockUser.getUsername()).thenAnswer(invocation -> {
             if (!adminMode.get()) {
                 throw new OBSecurityException("Entity ADUser is not directly readable");
@@ -725,7 +730,7 @@ public class LegacyProcessServletTest extends OBBaseTest {
             mockedOBDal.when(OBDal::getInstance).thenReturn(dal);
             when(dal.get(User.class, USER_ID_KEY)).thenReturn(mockUser);
 
-            invokePrivateMethod(legacyProcessServlet, "authenticateWithToken",
+            invokePrivateMethod(legacyProcessServlet, METHOD_AUTHENTICATE_WITH_TOKEN,
                     new Class<?>[] { HttpServletRequest.class, String.class },
                     request, VALID_TOKEN);
 
@@ -750,10 +755,10 @@ public class LegacyProcessServletTest extends OBBaseTest {
         when(roleClaim.asString()).thenReturn(ROLE_ID_VALUE);
         when(clientClaim.asString()).thenReturn(CLIENT_ID_VALUE);
         when(orgClaim.asString()).thenReturn(ORG_ID_VALUE);
-        when(decodedJWT.getClaim("user")).thenReturn(userClaim);
-        when(decodedJWT.getClaim("role")).thenReturn(roleClaim);
-        when(decodedJWT.getClaim("client")).thenReturn(clientClaim);
-        when(decodedJWT.getClaim("organization")).thenReturn(orgClaim);
+        when(decodedJWT.getClaim(CLAIM_USER)).thenReturn(userClaim);
+        when(decodedJWT.getClaim(CLAIM_ROLE)).thenReturn(roleClaim);
+        when(decodedJWT.getClaim(CLAIM_CLIENT)).thenReturn(clientClaim);
+        when(decodedJWT.getClaim(CLAIM_ORGANIZATION)).thenReturn(orgClaim);
 
         try (MockedStatic<SecureWebServicesUtils> mockedUtils = mockStatic(SecureWebServicesUtils.class);
                 MockedStatic<OBContext> mockedOBContext = mockStatic(OBContext.class);
@@ -774,7 +779,7 @@ public class LegacyProcessServletTest extends OBBaseTest {
             when(dal.get(User.class, USER_ID_KEY)).thenReturn(null);
 
             try {
-                invokePrivateMethod(legacyProcessServlet, "authenticateWithToken",
+                invokePrivateMethod(legacyProcessServlet, METHOD_AUTHENTICATE_WITH_TOKEN,
                         new Class<?>[] { HttpServletRequest.class, String.class },
                         request, VALID_TOKEN);
                 fail("Expected OBException to be thrown");
