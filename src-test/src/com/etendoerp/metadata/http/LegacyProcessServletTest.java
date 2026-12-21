@@ -37,11 +37,13 @@ import java.nio.charset.StandardCharsets;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import com.auth0.jwt.interfaces.Claim;
 import com.auth0.jwt.interfaces.DecodedJWT;
 import com.smf.securewebservices.utils.SecureWebServicesUtils;
 import org.mockito.MockedStatic;
+import org.openbravo.base.exception.OBSecurityException;
 import org.openbravo.dal.core.OBContext;
 import org.openbravo.dal.service.OBDal;
 import org.openbravo.model.ad.access.User;
@@ -668,6 +670,61 @@ public class LegacyProcessServletTest extends OBBaseTest {
             mockedOBContext
                     .verify(() -> OBContext.setOBContext(eq(USER_ID_KEY), eq("roleId"), eq("clientId"), eq("orgId"),
                             isNull(), isNull()));
+        }
+    }
+
+    /**
+     * The role of the token may not be allowed to read the User entity: the user must be read in admin mode,
+     * so the authentication of a Classic redirect does not fail for those roles (ETC-54).
+     */
+    @Test
+    public void testAuthenticateWithTokenReadsUserInAdminMode() throws Exception {
+        DecodedJWT decodedJWT = mock(DecodedJWT.class);
+        Claim userClaim = mock(Claim.class);
+        Claim roleClaim = mock(Claim.class);
+        Claim clientClaim = mock(Claim.class);
+        Claim orgClaim = mock(Claim.class);
+        User mockUser = mock(User.class);
+        AtomicBoolean adminMode = new AtomicBoolean(false);
+
+        when(userClaim.asString()).thenReturn(USER_ID_KEY);
+        when(roleClaim.asString()).thenReturn("roleId");
+        when(clientClaim.asString()).thenReturn("clientId");
+        when(orgClaim.asString()).thenReturn("orgId");
+        when(decodedJWT.getClaim("user")).thenReturn(userClaim);
+        when(decodedJWT.getClaim("role")).thenReturn(roleClaim);
+        when(decodedJWT.getClaim("client")).thenReturn(clientClaim);
+        when(decodedJWT.getClaim("organization")).thenReturn(orgClaim);
+        when(mockUser.getUsername()).thenAnswer(invocation -> {
+            if (!adminMode.get()) {
+                throw new OBSecurityException("Entity ADUser is not directly readable");
+            }
+            return "testuser";
+        });
+
+        try (MockedStatic<SecureWebServicesUtils> mockedUtils = mockStatic(SecureWebServicesUtils.class);
+                MockedStatic<OBContext> mockedOBContext = mockStatic(OBContext.class);
+                MockedStatic<OBDal> mockedOBDal = mockStatic(OBDal.class)) {
+
+            mockedOBContext.when(() -> OBContext.setAdminMode(true)).thenAnswer(invocation -> {
+                adminMode.set(true);
+                return null;
+            });
+            mockedOBContext.when(OBContext::restorePreviousMode).thenAnswer(invocation -> {
+                adminMode.set(false);
+                return null;
+            });
+            mockedUtils.when(() -> SecureWebServicesUtils.decodeToken("valid-token")).thenReturn(decodedJWT);
+
+            OBDal dal = mock(OBDal.class);
+            mockedOBDal.when(OBDal::getInstance).thenReturn(dal);
+            when(dal.get(User.class, USER_ID_KEY)).thenReturn(mockUser);
+
+            invokePrivateMethod(legacyProcessServlet, "authenticateWithToken",
+                    new Class<?>[] { HttpServletRequest.class, String.class },
+                    request, "valid-token");
+
+            assertFalse("Admin mode must be restored", adminMode.get());
         }
     }
 
