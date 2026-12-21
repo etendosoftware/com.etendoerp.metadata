@@ -67,6 +67,7 @@ public final class ServiceFactory {
         EXACT_MATCH_SERVICES.put(LOGIN_DEFAULTS_PATH, LoginDefaultsService::new);
         EXACT_MATCH_SERVICES.put(LOGIN_GUARD_PATH, LoginGuardService::new);
         EXACT_MATCH_SERVICES.put(LOGIN_CONFIG_PATH, LoginConfigService::new);
+        EXACT_MATCH_SERVICES.put(LOGIN_LABELS_PATH, LoginLabelsService::new);
         EXACT_MATCH_SERVICES.put(LOGIN_SESSION_PATH, LoginSessionService::new);
         EXACT_MATCH_SERVICES.put(LOGOUT_PATH, LogoutService::new);
         EXACT_MATCH_SERVICES.put(RECENT_DOCUMENTS_PATH, RecentDocumentsService::new);
@@ -76,6 +77,7 @@ public final class ServiceFactory {
         EXACT_MATCH_SERVICES.put(INSTANCE_PURPOSE_PATH, InstancePurposeService::new);
         EXACT_MATCH_SERVICES.put(FORM_PERSONALIZATION_PATH, FormPersonalizationService::new);
         EXACT_MATCH_SERVICES.put(UI_EXTENSIONS_PATH, UiExtensionsService::new);
+        EXACT_MATCH_SERVICES.put(FORMATS_PATH, FormatsService::new);
 
         // Prefix match services (order matters for overlapping prefixes)
         PREFIX_MATCH_SERVICES.put(WINDOW_PATH, WindowService::new);

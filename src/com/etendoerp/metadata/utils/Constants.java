@@ -139,6 +139,7 @@ public class Constants {
     public static final String INSTANCE_PURPOSE_PATH = "/instance-purpose";
     public static final String FORM_PERSONALIZATION_PATH = "/form-personalization";
     public static final String UI_EXTENSIONS_PATH = "/ui-extensions";
+    public static final String FORMATS_PATH = "/formats";
     public static final String LOCALE_KEY = "Locale";
     public static final String DEFAULT_LOCALE = "en_US";
     public static final String PUBLIC_JS_PATH = "/web/js/";
@@ -154,6 +155,8 @@ public class Constants {
     public static final String LOGIN_GUARD_PATH = "/login-guard";
     /** System configuration the login screen applies before the user logs in (ForcedLoginURL). */
     public static final String LOGIN_CONFIG_PATH = "/login-config";
+    /** Texts of the login screen in a given language, before the user logs in. */
+    public static final String LOGIN_LABELS_PATH = "/login-labels";
     public static final String LOGIN_SESSION_PATH = "/login-session";
 
     // Audit Fields
