@@ -57,6 +57,10 @@ public class Constants {
      * to tell this rejection apart from a generic session failure, so it must not be turned into prose.
      */
     public static final String PASSWORD_EXPIRED_ERROR = "PasswordExpired";
+    /** Error returned with a 401 when the caller's token was revoked through {@code /logout}. */
+    public static final String TOKEN_REVOKED_ERROR = "Token has been revoked";
+    /** Error returned with a 401 when the caller's token is malformed, badly signed or expired. */
+    public static final String INVALID_TOKEN_ERROR = "Invalid or expired token";
     public static final String SSO_PATH = "/sso/";
     public static final boolean DEFAULT_CHECKON_SAVE = true;
     public static final boolean DEFAULT_EDITABLE_FIELD = true;
@@ -134,6 +138,7 @@ public class Constants {
     public static final String PROCESS_MONITOR_DETAIL_PATH = PROCESS_MONITOR_PATH + "/";
     public static final String INSTANCE_PURPOSE_PATH = "/instance-purpose";
     public static final String FORM_PERSONALIZATION_PATH = "/form-personalization";
+    public static final String FORMATS_PATH = "/formats";
     public static final String LOCALE_KEY = "Locale";
     public static final String DEFAULT_LOCALE = "en_US";
     public static final String PUBLIC_JS_PATH = "/web/js/";
@@ -147,6 +152,10 @@ public class Constants {
     public static final String LOGIN_PATH = "/login";
     public static final String LOGIN_DEFAULTS_PATH = "/login-defaults";
     public static final String LOGIN_GUARD_PATH = "/login-guard";
+    /** System configuration the login screen applies before the user logs in (ForcedLoginURL). */
+    public static final String LOGIN_CONFIG_PATH = "/login-config";
+    /** Texts of the login screen in a given language, before the user logs in. */
+    public static final String LOGIN_LABELS_PATH = "/login-labels";
     public static final String LOGIN_SESSION_PATH = "/login-session";
 
     // Audit Fields
