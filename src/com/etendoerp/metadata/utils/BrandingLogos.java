@@ -57,14 +57,14 @@ public final class BrandingLogos {
     /**
      * Reads a value of a record that may be missing.
      *
-     * @param record the record, or {@code null}
+     * @param source the record, or {@code null}
      * @param getter the value to read
      * @param <T>    the type of the record
      * @param <R>    the type of the value
      * @return the value, or {@code null} when there is no record
      */
-    public static <T, R> R valueOf(T record, Function<T, R> getter) {
-        return record == null ? null : getter.apply(record);
+    public static <T, R> R valueOf(T source, Function<T, R> getter) {
+        return source == null ? null : getter.apply(source);
     }
 
     /**
