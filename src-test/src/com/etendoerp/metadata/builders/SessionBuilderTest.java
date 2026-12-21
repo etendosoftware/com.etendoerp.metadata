@@ -38,6 +38,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -46,6 +47,7 @@ import static org.mockito.Mockito.when;
 
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.Date;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -77,11 +79,14 @@ import org.openbravo.model.ad.access.RoleOrganization;
 import org.openbravo.model.ad.access.User;
 import org.openbravo.model.ad.access.UserRoles;
 import org.openbravo.model.ad.system.Client;
+import org.openbravo.model.ad.system.ClientInformation;
 import org.openbravo.model.ad.system.Language;
 
+import org.openbravo.model.ad.utility.Image;
 import org.openbravo.model.common.enterprise.Organization;
 import org.openbravo.model.common.enterprise.Warehouse;
 
+import com.etendoerp.metadata.utils.BrandingLogos;
 import com.etendoerp.metadata.utils.Utils;
 import com.smf.securewebservices.utils.SecureWebServicesUtils;
 
@@ -95,6 +100,8 @@ import com.smf.securewebservices.utils.SecureWebServicesUtils;
 class SessionBuilderTest {
 
   private static final String ATTRIBUTES = "attributes";
+  private static final String IMAGE_ID = "menu-image-id";
+  private static final long IMAGE_VERSION = 1_700_000_000_000L;
   private static final String KEY_ACCT_CENTRALLY = "$IsAcctDimCentrally";
   private static final String KEY_BP_APP_L = "$Element_BP_APP_L";
   private static final String KEY_PR_APP_L = "$Element_PR_APP_L";
@@ -1064,5 +1071,37 @@ class SessionBuilderTest {
 
     assertFalse(attributes.has(KEY_ELEMENT_OO));
     assertEquals(NO, attributes.getString(KEY_ACCT_CENTRALLY));
+  }
+
+  /**
+   * The menu logo of the session client is answered with its image id and version, so the new UI shows it in
+   * the sidebar and requests it again when the role (and so the client) changes.
+   *
+   * @throws JSONException if the session JSON cannot be read
+   */
+  @Test
+  void testToJSONDescribesTheClientMenuLogo() throws JSONException {
+    Image menuImage = mock(Image.class);
+    when(menuImage.getId()).thenReturn(IMAGE_ID);
+    when(menuImage.getUpdated()).thenReturn(new Date(IMAGE_VERSION));
+    ClientInformation clientInformation = mock(ClientInformation.class);
+    when(clientInformation.getYourCompanyMenuImage()).thenReturn(menuImage);
+    when(obDal.get(ClientInformation.class, CLIENT_ID)).thenReturn(clientInformation);
+
+    JSONObject companyLogo = buildSessionJson().getJSONObject(SessionBuilder.COMPANY_LOGO);
+
+    assertEquals(IMAGE_ID, companyLogo.getString(BrandingLogos.ID));
+    assertEquals(IMAGE_VERSION, companyLogo.getLong(BrandingLogos.VERSION));
+  }
+
+  /**
+   * Without a menu logo in Client Info nor in System Info the session answers none, and the new UI shows the
+   * Etendo logo.
+   *
+   * @throws JSONException if building the session JSON fails
+   */
+  @Test
+  void testToJSONHasNoMenuLogoWhenNoneIsConfigured() throws JSONException {
+    assertTrue(buildSessionJson().isNull(SessionBuilder.COMPANY_LOGO));
   }
 }

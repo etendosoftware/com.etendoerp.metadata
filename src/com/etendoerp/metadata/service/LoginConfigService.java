@@ -27,18 +27,26 @@ import org.codehaus.jettison.json.JSONObject;
 import org.openbravo.dal.core.OBContext;
 import org.openbravo.erpCommon.businessUtility.Preferences;
 import org.openbravo.erpCommon.utility.PropertyException;
+import org.openbravo.model.ad.system.SystemInformation;
 
 import com.etendoerp.metadata.exceptions.InternalServerException;
+import com.etendoerp.metadata.utils.BrandingLogos;
 
 /**
  * Serves POST /meta/login-config, before the user logs in: the System-level configuration the login screen
- * applies, as classic {@code Login.java} reads it. Today only {@code ForcedLoginURL}, the address the login
- * page must be reached through.
+ * applies, as classic {@code Login.java} reads it: {@code ForcedLoginURL}, the address the login page must be
+ * reached through, and the login logos of System Info with the addresses they link to. A logo is described by
+ * its version only when it is configured, because the classic logo servlet answers a placeholder image instead
+ * of an error when it is not.
  */
 public class LoginConfigService extends MetadataService {
 
     static final String FORCED_LOGIN_URL_PREFERENCE = "ForcedLoginURL";
     static final String FORCED_LOGIN_URL = "forcedLoginUrl";
+    static final String COMPANY_LOGIN_LOGO = "companyLoginLogo";
+    static final String IT_SERVICE_LOGIN_LOGO = "itServiceLoginLogo";
+    static final String COMPANY_URL = "companyUrl";
+    static final String SUPPORT_URL = "supportUrl";
 
     /**
      * Creates a new LoginConfigService for the given request/response pair.
@@ -54,7 +62,16 @@ public class LoginConfigService extends MetadataService {
     public void process() throws IOException {
         try {
             OBContext.setAdminMode(true);
-            write(new JSONObject().put(FORCED_LOGIN_URL, readForcedLoginUrl()));
+            SystemInformation systemInformation = BrandingLogos.systemInformation();
+            write(new JSONObject().put(FORCED_LOGIN_URL, readForcedLoginUrl())
+                    .put(COMPANY_LOGIN_LOGO, BrandingLogos.versionOf(
+                            BrandingLogos.valueOf(systemInformation, SystemInformation::getYourCompanyLoginImage)))
+                    .put(IT_SERVICE_LOGIN_LOGO, BrandingLogos.versionOf(
+                            BrandingLogos.valueOf(systemInformation, SystemInformation::getYourItServiceLoginImage)))
+                    .put(COMPANY_URL, StringUtils.defaultString(
+                            BrandingLogos.valueOf(systemInformation, SystemInformation::getYourCompanyURL)))
+                    .put(SUPPORT_URL, StringUtils.defaultString(
+                            BrandingLogos.valueOf(systemInformation, SystemInformation::getSupportContact))));
         } catch (JSONException e) {
             throw new InternalServerException(e.getMessage(), e);
         } finally {
