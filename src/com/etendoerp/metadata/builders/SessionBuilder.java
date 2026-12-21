@@ -46,6 +46,7 @@ import org.openbravo.model.common.enterprise.Organization;
 import org.openbravo.model.common.enterprise.Warehouse;
 
 import com.etendoerp.metadata.exceptions.InternalServerException;
+import com.etendoerp.metadata.utils.BrandingLogos;
 import com.etendoerp.metadata.utils.PasswordExpirationUtils;
 import com.smf.securewebservices.utils.SecureWebServicesUtils;
 
@@ -95,6 +96,8 @@ public class SessionBuilder extends Builder {
     /** Prefix of the classic accounting dimension session values ({@code $Element_<elementtype>}). */
     private static final String ELEMENT_SESSION_PREFIX = "$Element_";
     private static final String YES = "Y";
+    /** Key of the menu logo of the session client (Client Info, then System Info), as classic's top bar shows it. */
+    static final String COMPANY_LOGO = "companyLogo";
 
     /**
      * Clears the cached roles tree for every user. Invoked by
@@ -127,6 +130,7 @@ public class SessionBuilder extends Builder {
             json.put("languages", new LanguageBuilder().toJSON());
             json.put("attributes", buildAcctDimensionSessionAttributes(client, organization, role));
             json.put("passwordExpired", PasswordExpirationUtils.isExpired(user));
+            json.put(COMPANY_LOGO, BrandingLogos.idAndVersionOf(BrandingLogos.menuLogo(client)));
 
             return json;
         } catch (JSONException e) {
