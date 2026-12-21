@@ -17,6 +17,7 @@
 
 package com.etendoerp.metadata.service;
 
+import com.etendoerp.metadata.builders.ClassicLabelInheritance;
 import com.etendoerp.metadata.exceptions.InternalServerException;
 import com.etendoerp.metadata.exceptions.NotFoundException;
 import com.etendoerp.metadata.exceptions.UnauthorizedException;
@@ -135,7 +136,8 @@ public class DashboardService extends MetadataService {
         if (row != null) {
             widget.put("name",            row[0]);
             widget.put("type",            row[1]);
-            widget.put("title",           row[2]);
+            widget.put("title",           ClassicLabelInheritance.translate((String) row[2],
+                ClassicLabelInheritance.forLanguage(ClassicLabelInheritance.currentLanguage())));
             widget.put("refreshInterval", row[3]);
         }
     }
