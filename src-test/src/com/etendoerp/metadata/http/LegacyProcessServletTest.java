@@ -37,11 +37,14 @@ import java.nio.charset.StandardCharsets;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import com.auth0.jwt.interfaces.Claim;
 import com.auth0.jwt.interfaces.DecodedJWT;
 import com.smf.securewebservices.utils.SecureWebServicesUtils;
 import org.mockito.MockedStatic;
+import org.openbravo.base.exception.OBException;
+import org.openbravo.base.exception.OBSecurityException;
 import org.openbravo.dal.core.OBContext;
 import org.openbravo.dal.service.OBDal;
 import org.openbravo.model.ad.access.User;
@@ -86,6 +89,15 @@ public class LegacyProcessServletTest extends OBBaseTest {
     public static final String REDIRECT = "/redirect";
     public static final String LOCATION = "location";
     private static final String USER_ID_KEY = "userId";
+    private static final String VALID_TOKEN = "valid-token";
+    private static final String ROLE_ID_VALUE = "roleId";
+    private static final String CLIENT_ID_VALUE = "clientId";
+    private static final String ORG_ID_VALUE = "orgId";
+    private static final String CLAIM_USER = "user";
+    private static final String CLAIM_ROLE = "role";
+    private static final String CLAIM_CLIENT = "client";
+    private static final String CLAIM_ORGANIZATION = "organization";
+    private static final String METHOD_AUTHENTICATE_WITH_TOKEN = "authenticateWithToken";
     private static final String SUBMIT_THIS_PAGE_PATTERN = "submitThisPage\\(([^)]+)\\);";
     private static final String BUILD_SHIM_SCRIPT = "buildShimScript";
     private static final String DEFAULT_NUMERIC_MASK = "#,##0.00";
@@ -642,32 +654,140 @@ public class LegacyProcessServletTest extends OBBaseTest {
         User mockUser = mock(User.class);
 
         when(userClaim.asString()).thenReturn(USER_ID_KEY);
-        when(roleClaim.asString()).thenReturn("roleId");
-        when(clientClaim.asString()).thenReturn("clientId");
-        when(orgClaim.asString()).thenReturn("orgId");
-        when(decodedJWT.getClaim("user")).thenReturn(userClaim);
-        when(decodedJWT.getClaim("role")).thenReturn(roleClaim);
-        when(decodedJWT.getClaim("client")).thenReturn(clientClaim);
-        when(decodedJWT.getClaim("organization")).thenReturn(orgClaim);
+        when(roleClaim.asString()).thenReturn(ROLE_ID_VALUE);
+        when(clientClaim.asString()).thenReturn(CLIENT_ID_VALUE);
+        when(orgClaim.asString()).thenReturn(ORG_ID_VALUE);
+        when(decodedJWT.getClaim(CLAIM_USER)).thenReturn(userClaim);
+        when(decodedJWT.getClaim(CLAIM_ROLE)).thenReturn(roleClaim);
+        when(decodedJWT.getClaim(CLAIM_CLIENT)).thenReturn(clientClaim);
+        when(decodedJWT.getClaim(CLAIM_ORGANIZATION)).thenReturn(orgClaim);
         when(mockUser.getUsername()).thenReturn("testuser");
 
         try (MockedStatic<SecureWebServicesUtils> mockedUtils = mockStatic(SecureWebServicesUtils.class);
                 MockedStatic<OBContext> mockedOBContext = mockStatic(OBContext.class);
                 MockedStatic<OBDal> mockedOBDal = mockStatic(OBDal.class)) {
 
-            mockedUtils.when(() -> SecureWebServicesUtils.decodeToken("valid-token")).thenReturn(decodedJWT);
+            mockedUtils.when(() -> SecureWebServicesUtils.decodeToken(VALID_TOKEN)).thenReturn(decodedJWT);
 
             OBDal dal = mock(OBDal.class);
             mockedOBDal.when(OBDal::getInstance).thenReturn(dal);
             when(dal.get(User.class, USER_ID_KEY)).thenReturn(mockUser);
 
-            invokePrivateMethod(legacyProcessServlet, "authenticateWithToken",
+            invokePrivateMethod(legacyProcessServlet, METHOD_AUTHENTICATE_WITH_TOKEN,
                     new Class<?>[] { HttpServletRequest.class, String.class },
-                    request, "valid-token");
+                    request, VALID_TOKEN);
 
             mockedOBContext
-                    .verify(() -> OBContext.setOBContext(eq(USER_ID_KEY), eq("roleId"), eq("clientId"), eq("orgId"),
+                    .verify(() -> OBContext.setOBContext(eq(USER_ID_KEY), eq(ROLE_ID_VALUE), eq(CLIENT_ID_VALUE), eq(ORG_ID_VALUE),
                             isNull(), isNull()));
+        }
+    }
+
+    /**
+     * The role of the token may not be allowed to read the User entity: the user must be read in admin mode,
+     * so the authentication of a Classic redirect does not fail for those roles (ETC-54).
+     */
+    @Test
+    public void testAuthenticateWithTokenReadsUserInAdminMode() throws Exception {
+        DecodedJWT decodedJWT = mock(DecodedJWT.class);
+        Claim userClaim = mock(Claim.class);
+        Claim roleClaim = mock(Claim.class);
+        Claim clientClaim = mock(Claim.class);
+        Claim orgClaim = mock(Claim.class);
+        User mockUser = mock(User.class);
+        AtomicBoolean adminMode = new AtomicBoolean(false);
+
+        when(userClaim.asString()).thenReturn(USER_ID_KEY);
+        when(roleClaim.asString()).thenReturn(ROLE_ID_VALUE);
+        when(clientClaim.asString()).thenReturn(CLIENT_ID_VALUE);
+        when(orgClaim.asString()).thenReturn(ORG_ID_VALUE);
+        when(decodedJWT.getClaim(CLAIM_USER)).thenReturn(userClaim);
+        when(decodedJWT.getClaim(CLAIM_ROLE)).thenReturn(roleClaim);
+        when(decodedJWT.getClaim(CLAIM_CLIENT)).thenReturn(clientClaim);
+        when(decodedJWT.getClaim(CLAIM_ORGANIZATION)).thenReturn(orgClaim);
+        when(mockUser.getUsername()).thenAnswer(invocation -> {
+            if (!adminMode.get()) {
+                throw new OBSecurityException("Entity ADUser is not directly readable");
+            }
+            return "testuser";
+        });
+
+        try (MockedStatic<SecureWebServicesUtils> mockedUtils = mockStatic(SecureWebServicesUtils.class);
+                MockedStatic<OBContext> mockedOBContext = mockStatic(OBContext.class);
+                MockedStatic<OBDal> mockedOBDal = mockStatic(OBDal.class)) {
+
+            mockedOBContext.when(() -> OBContext.setAdminMode(true)).thenAnswer(invocation -> {
+                adminMode.set(true);
+                return null;
+            });
+            mockedOBContext.when(OBContext::restorePreviousMode).thenAnswer(invocation -> {
+                adminMode.set(false);
+                return null;
+            });
+            mockedUtils.when(() -> SecureWebServicesUtils.decodeToken(VALID_TOKEN)).thenReturn(decodedJWT);
+
+            OBDal dal = mock(OBDal.class);
+            mockedOBDal.when(OBDal::getInstance).thenReturn(dal);
+            when(dal.get(User.class, USER_ID_KEY)).thenReturn(mockUser);
+
+            invokePrivateMethod(legacyProcessServlet, METHOD_AUTHENTICATE_WITH_TOKEN,
+                    new Class<?>[] { HttpServletRequest.class, String.class },
+                    request, VALID_TOKEN);
+
+            assertFalse("Admin mode must be restored", adminMode.get());
+        }
+    }
+
+    /**
+     * When the user of the token does not exist, the authentication fails and the admin mode used to read it
+     * is restored anyway (ETC-54).
+     */
+    @Test
+    public void testAuthenticateWithTokenFailsWhenUserIsNotFound() throws Exception {
+        DecodedJWT decodedJWT = mock(DecodedJWT.class);
+        Claim userClaim = mock(Claim.class);
+        Claim roleClaim = mock(Claim.class);
+        Claim clientClaim = mock(Claim.class);
+        Claim orgClaim = mock(Claim.class);
+        AtomicBoolean adminMode = new AtomicBoolean(false);
+
+        when(userClaim.asString()).thenReturn(USER_ID_KEY);
+        when(roleClaim.asString()).thenReturn(ROLE_ID_VALUE);
+        when(clientClaim.asString()).thenReturn(CLIENT_ID_VALUE);
+        when(orgClaim.asString()).thenReturn(ORG_ID_VALUE);
+        when(decodedJWT.getClaim(CLAIM_USER)).thenReturn(userClaim);
+        when(decodedJWT.getClaim(CLAIM_ROLE)).thenReturn(roleClaim);
+        when(decodedJWT.getClaim(CLAIM_CLIENT)).thenReturn(clientClaim);
+        when(decodedJWT.getClaim(CLAIM_ORGANIZATION)).thenReturn(orgClaim);
+
+        try (MockedStatic<SecureWebServicesUtils> mockedUtils = mockStatic(SecureWebServicesUtils.class);
+                MockedStatic<OBContext> mockedOBContext = mockStatic(OBContext.class);
+                MockedStatic<OBDal> mockedOBDal = mockStatic(OBDal.class)) {
+
+            mockedOBContext.when(() -> OBContext.setAdminMode(true)).thenAnswer(invocation -> {
+                adminMode.set(true);
+                return null;
+            });
+            mockedOBContext.when(OBContext::restorePreviousMode).thenAnswer(invocation -> {
+                adminMode.set(false);
+                return null;
+            });
+            mockedUtils.when(() -> SecureWebServicesUtils.decodeToken(VALID_TOKEN)).thenReturn(decodedJWT);
+
+            OBDal dal = mock(OBDal.class);
+            mockedOBDal.when(OBDal::getInstance).thenReturn(dal);
+            when(dal.get(User.class, USER_ID_KEY)).thenReturn(null);
+
+            try {
+                invokePrivateMethod(legacyProcessServlet, METHOD_AUTHENTICATE_WITH_TOKEN,
+                        new Class<?>[] { HttpServletRequest.class, String.class },
+                        request, VALID_TOKEN);
+                fail("Expected OBException to be thrown");
+            } catch (java.lang.reflect.InvocationTargetException e) {
+                assertEquals(OBException.class, e.getCause().getClass());
+            }
+
+            assertFalse("Admin mode must be restored", adminMode.get());
         }
     }
 
