@@ -645,11 +645,20 @@ public class LegacyProcessServlet extends HttpSecureAppServlet {
             OBContext.setOBContext(userId, roleId, clientId, orgId, null, warehouseId);
             OBContext.setOBContextInSession(req, OBContext.getOBContext());
 
-            User user = OBDal.getInstance().get(User.class, userId);
-            if (user == null) {
-                throw new OBException("User not found: " + userId);
+            // The role of the token may not be allowed to read the User entity (e.g. employee roles),
+            // and that must not prevent the user from opening a Classic window.
+            String username;
+            OBContext.setAdminMode(true);
+            try {
+                User user = OBDal.getInstance().get(User.class, userId);
+                if (user == null) {
+                    throw new OBException("User not found: " + userId);
+                }
+                username = user.getUsername();
+            } finally {
+                OBContext.restorePreviousMode();
             }
-            String sessionId = createDBSession(req, user.getUsername(), userId);
+            String sessionId = createDBSession(req, username, userId);
 
             VariablesSecureApp vars = new VariablesSecureApp(req);
             vars.setSessionValue("#AD_User_ID", userId);

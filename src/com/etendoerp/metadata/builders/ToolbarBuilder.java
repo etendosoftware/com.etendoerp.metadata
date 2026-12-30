@@ -20,11 +20,16 @@ import com.etendoerp.metadata.data.Toolbar;
 import org.codehaus.jettison.json.JSONArray;
 import org.codehaus.jettison.json.JSONException;
 import org.codehaus.jettison.json.JSONObject;
+import org.apache.commons.lang3.StringUtils;
 import org.openbravo.dal.service.OBDal;
+import org.openbravo.database.ConnectionProvider;
+import org.openbravo.erpCommon.utility.Utility;
+import org.openbravo.service.db.DalConnectionProvider;
 import com.etendoerp.metadata.data.ToolbarWindow;
 import org.openbravo.model.ad.ui.Window;
 
 import java.util.List;
+import java.util.Map;
 
 /**
  * Builder class for generating JSON representations of Toolbars.
@@ -32,6 +37,30 @@ import java.util.List;
  * into JSON format, as well as to generate a JSON representation of the menu structure.
  */
 public class ToolbarBuilder extends Builder {
+    /** Prefix of the Classic message (AD_Message) that holds the label of each toolbar button. */
+    static final String BUTTON_MESSAGE_PREFIX = "ETMETA_ToolbarButton_";
+
+    /**
+     * The label of a button, read like Classic reads its texts: from the message of the button in the
+     * language of the user, so a translation module can translate it. The name stored in the button
+     * is the answer when there is no message, so installations without it keep their labels.
+     */
+    static String resolveButtonName(ConnectionProvider connection, String action, String language,
+        String storedName) {
+        if (StringUtils.isBlank(action)) {
+            return storedName;
+        }
+        String messageKey = BUTTON_MESSAGE_PREFIX + action;
+        // Utility.messageBD answers the key itself when the message does not exist
+        String text = Utility.messageBD(connection, messageKey, language, false);
+        return StringUtils.isBlank(text) || messageKey.equals(text) ? storedName : text;
+    }
+
+    private static String currentLanguage() {
+        return StringUtils.defaultString(ClassicLabelInheritance.currentLanguage(),
+            ClassicLabelInheritance.DEFAULT_LANGUAGE);
+    }
+
     private JSONArray toolbarWindowsToJSON(Toolbar toolbar) throws JSONException {
         JSONArray windowsArray = new JSONArray();
 
@@ -58,7 +87,8 @@ public class ToolbarBuilder extends Builder {
    * Constructor that initializes the MenuManager.
    * This ensures that the menu is loaded and ready for processing.
    */
-  private JSONObject toolbarToJSON(Toolbar t) throws JSONException {
+  private JSONObject toolbarToJSON(Toolbar t, Map<String, String> classicTranslations,
+      Map<String, String> baseTexts) throws JSONException {
     return new JSONObject().put("id", t.getId())
         .put("client", t.getClient().getId())
         .put("organization", t.getOrganization().getId())
@@ -69,7 +99,10 @@ public class ToolbarBuilder extends Builder {
         .put("updatedBy", t.getUpdatedBy().getId())
         .put("identifier", t.getIdentifier())
         .put("entityName", t.getEntityName())
-        .put("name", t.getName())
+        .put("name", ClassicLabelInheritance.translate(
+            baseTexts.getOrDefault(BUTTON_MESSAGE_PREFIX + t.getAction(),
+                resolveButtonName(new DalConnectionProvider(false), t.getAction(), currentLanguage(), t.getName())),
+            classicTranslations))
         .put("icon", t.getIcon())
         .put("seqno", t.getSeqno())
         .put("description", t.getDescription())
@@ -95,8 +128,10 @@ public class ToolbarBuilder extends Builder {
     try {
       List<Toolbar> list = OBDal.getInstance().createCriteria(Toolbar.class).list();
       JSONArray data = new JSONArray();
+      Map<String, String> classicTranslations = ClassicLabelInheritance.forLanguage(currentLanguage());
+      Map<String, String> baseTexts = ClassicLabelInheritance.untranslatedBaseTexts(currentLanguage());
       for (Toolbar t : list) {
-        data.put(toolbarToJSON(t));
+        data.put(toolbarToJSON(t, classicTranslations, baseTexts));
       }
       JSONObject response = new JSONObject().put("data", data)
           .put("startRow", 0)
